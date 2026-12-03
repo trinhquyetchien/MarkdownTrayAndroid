@@ -10,12 +10,22 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.Alignment
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,7 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.trinhquyetchien.markdowntray.alarm.CalendarAlarmScheduler
 import com.trinhquyetchien.markdowntray.data.StorageManager
@@ -86,16 +96,42 @@ private fun AppRoot(storageManager: StorageManager) {
     if (showStorageDialog && !hasStoragePermission) {
         AlertDialog(
             onDismissRequest = { showStorageDialog = false },
+            shape = MaterialTheme.shapes.extraLarge,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = {
-                Text(
-                    text = "Quyền truy cập thư mục ghi chú",
-                    fontWeight = FontWeight.Bold
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        modifier = Modifier.size(44.dp),
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.FolderOpen,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                    Text(
+                        text = "Kết nối thư mục ghi chú",
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                }
             },
             text = {
-                Text(
-                    text = "Markdown Tray cần quyền 'Truy cập tất cả tệp' (All files access) để có thể đọc, ghi và đồng bộ các file Markdown và Calendar trực tiếp từ thư mục Syncthing trên thiết bị của bạn."
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Cho phép Markdown Tray đọc, ghi và đồng bộ Markdown, lịch và báo thức với thư mục Syncthing trên thiết bị."
+                    )
+                    Text(
+                        text = "Bạn có thể cấp quyền ngay hoặc tiếp tục thiết lập sau trong Cài đặt.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             },
             confirmButton = {
                 Button(
@@ -108,6 +144,8 @@ private fun AppRoot(storageManager: StorageManager) {
                         }
                     }
                 ) {
+                    Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.size(8.dp))
                     Text("Cấp quyền ngay")
                 }
             },

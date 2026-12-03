@@ -9,6 +9,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -21,6 +26,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -30,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
 import com.trinhquyetchien.markdowntray.data.StorageManager
 
 @Composable
@@ -39,13 +46,19 @@ fun MainScreen(
 ) {
     var selectedTabIndex by remember { mutableIntStateOf(0) }
 
+    data class NavItem(
+        val selectedIcon: androidx.compose.ui.graphics.vector.ImageVector,
+        val unselectedIcon: androidx.compose.ui.graphics.vector.ImageVector,
+        val label: String
+    )
+
     val navItems = remember {
         listOf(
-            Triple(0, Icons.Rounded.CheckCircle, "Hôm nay"),
-            Triple(1, Icons.Rounded.CalendarMonth, "Lịch"),
-            Triple(2, Icons.Rounded.Alarm, "Báo thức"),
-            Triple(3, Icons.Rounded.Schedule, "Deadline"),
-            Triple(4, Icons.Rounded.Settings, "Cài đặt")
+            NavItem(Icons.Rounded.CheckCircle, Icons.Outlined.CheckCircle, "Hôm nay"),
+            NavItem(Icons.Rounded.CalendarMonth, Icons.Outlined.CalendarMonth, "Lịch"),
+            NavItem(Icons.Rounded.Alarm, Icons.Outlined.Alarm, "Báo thức"),
+            NavItem(Icons.Rounded.Schedule, Icons.Outlined.Schedule, "Deadline"),
+            NavItem(Icons.Rounded.Settings, Icons.Outlined.Settings, "Cài đặt")
         )
     }
 
@@ -56,37 +69,42 @@ fun MainScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 12.dp)
-                    .shadow(elevation = 12.dp, shape = RoundedCornerShape(28.dp), spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
-                shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 2.dp,
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .shadow(elevation = 10.dp, shape = MaterialTheme.shapes.large, spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                tonalElevation = 3.dp,
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
             ) {
                 NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent,
                     contentColor = MaterialTheme.colorScheme.onSurface,
                     tonalElevation = 0.dp,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 3.dp)
                 ) {
-                    navItems.forEach { (index, icon, label) ->
+                    navItems.forEachIndexed { index, item ->
                         val isSelected = selectedTabIndex == index
                         NavigationBarItem(
                             selected = isSelected,
                             onClick = { selectedTabIndex = index },
                             alwaysShowLabel = true,
                             icon = {
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = label,
-                                    modifier = Modifier.size(22.dp)
-                                )
+                                Box(
+                                    modifier = Modifier.size(48.dp),
+                                    contentAlignment = androidx.compose.ui.Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
+                                        contentDescription = item.label,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
                             },
                             label = {
-                                androidx.compose.material3.Text(
-                                    text = label,
+                                Text(
+                                    text = item.label,
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = if (isSelected) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
                                 )
                             },
                             colors = NavigationBarItemDefaults.colors(

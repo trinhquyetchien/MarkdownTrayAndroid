@@ -1,5 +1,6 @@
 package com.trinhquyetchien.markdowntray.alarm
 
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
@@ -13,6 +14,9 @@ import android.os.IBinder
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import com.trinhquyetchien.markdowntray.R
 
 class AlarmSoundService : Service() {
     private var mediaPlayer: MediaPlayer? = null
@@ -28,8 +32,38 @@ class AlarmSoundService : Service() {
             return START_NOT_STICKY
         }
 
+        CalendarAlarmScheduler.createNotificationChannel(this)
+        createServiceNotificationChannel()
+        startForeground(NOTIFICATION_ID, buildForegroundNotification())
         playAlarm()
         return START_STICKY
+    }
+
+    private fun createServiceNotificationChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val channel = NotificationChannel(
+            SERVICE_CHANNEL_ID,
+            "Trạng thái chuông báo thức",
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = "Trạng thái của chuông đang phát"
+            setSound(null, null)
+            enableVibration(false)
+            setShowBadge(false)
+        }
+        manager.createNotificationChannel(channel)
+    }
+
+    private fun buildForegroundNotification(): android.app.Notification {
+        return NotificationCompat.Builder(this, SERVICE_CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("Đang phát chuông báo thức")
+            .setContentText("Mở Markdown Tray để tắt hoặc báo lại")
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setOngoing(true)
+            .build()
     }
 
     private fun playAlarm() {
@@ -106,6 +140,8 @@ class AlarmSoundService : Service() {
     }
 
     companion object {
+        private const val NOTIFICATION_ID = 9_001
+        private const val SERVICE_CHANNEL_ID = "alarm_playback_service"
         const val ACTION_START = "com.trinhquyetchien.markdowntray.ACTION_START_ALARM_SOUND"
         const val ACTION_STOP = "com.trinhquyetchien.markdowntray.ACTION_STOP_ALARM_SOUND"
 
@@ -114,7 +150,11 @@ class AlarmSoundService : Service() {
                 action = ACTION_START
             }
             try {
-                context.startService(intent)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    ContextCompat.startForegroundService(context, intent)
+                } else {
+                    context.startService(intent)
+                }
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -125,7 +165,7 @@ class AlarmSoundService : Service() {
                 action = ACTION_STOP
             }
             try {
-                context.startService(intent)
+                context.stopService(intent)
             } catch (e: Exception) {
                 e.printStackTrace()
             }

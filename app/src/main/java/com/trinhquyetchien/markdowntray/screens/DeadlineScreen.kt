@@ -40,12 +40,11 @@ fun DeadlineScreen(
             title = {
                 Text(
                     text = uiState.deadlineAlias,
-                    fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.titleLarge
                 )
             },
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface
+                containerColor = MaterialTheme.colorScheme.surfaceContainer
             )
         )
 

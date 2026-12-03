@@ -7,9 +7,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
+import com.trinhquyetchien.markdowntray.data.StorageManager
 import com.trinhquyetchien.markdowntray.MainActivity
 import com.trinhquyetchien.markdowntray.R
-import com.trinhquyetchien.markdowntray.data.StorageManager
 
 class CalendarAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -55,6 +55,17 @@ class CalendarAlarmReceiver : BroadcastReceiver() {
 
         // Trigger Alarm: Start Alarm sound & vibration service
         AlarmSoundService.start(context)
+
+        val storageManager = StorageManager(context)
+        val standaloneId = intent.getStringExtra(EXTRA_STANDALONE_ID)
+        val standaloneRepeating = intent.getBooleanExtra(EXTRA_STANDALONE_REPEATING, false)
+        if (standaloneId != null && !standaloneRepeating) {
+            // One-off alarms are disabled after they ring so reopening the app
+            // does not unexpectedly schedule them again for tomorrow.
+            storageManager.setStandaloneAlarmEnabled(standaloneId, false)
+        }
+        // Queue the next occurrence for repeating calendar/standalone alarms.
+        CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
 
         // Make sure the notification channel is ready
         CalendarAlarmScheduler.createNotificationChannel(context)
@@ -121,5 +132,7 @@ class CalendarAlarmReceiver : BroadcastReceiver() {
         const val EXTRA_TITLE = "extra_title"
         const val EXTRA_NOTE = "extra_note"
         const val EXTRA_ID = "extra_id"
+        const val EXTRA_STANDALONE_ID = "extra_standalone_id"
+        const val EXTRA_STANDALONE_REPEATING = "extra_standalone_repeating"
     }
 }

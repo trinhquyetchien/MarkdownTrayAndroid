@@ -105,7 +105,6 @@ fun NotesListScreen(
                         Text(
                             text = if (uiState.currentFolder.absolutePath == uiState.rootFolder.absolutePath) "Thư mục Note chính"
                             else uiState.currentFolder.name,
-                            fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleLarge
                         )
                         Text(
@@ -147,7 +146,7 @@ fun NotesListScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer
                 )
             )
         },
@@ -183,11 +182,11 @@ fun NotesListScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 6.dp),
-                shape = RoundedCornerShape(18.dp),
+                shape = MaterialTheme.shapes.medium,
                 singleLine = true,
                 colors = TextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     focusedIndicatorColor = MaterialTheme.colorScheme.primary,
                     unfocusedIndicatorColor = Color.Transparent
                 )
@@ -217,7 +216,7 @@ fun NotesListScreen(
                             )
                         },
                         colors = AssistChipDefaults.assistChipColors(
-                            containerColor = if (isRoot) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                            containerColor = if (isRoot) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow
                         ),
                         border = AssistChipDefaults.assistChipBorder(
                             enabled = true,
@@ -241,7 +240,7 @@ fun NotesListScreen(
                                 )
                             },
                             colors = AssistChipDefaults.assistChipColors(
-                                containerColor = if (isCurrent) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                                containerColor = if (isCurrent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow
                             ),
                             border = AssistChipDefaults.assistChipBorder(
                                 enabled = true,
@@ -316,7 +315,7 @@ fun NotesListScreen(
                 topBar = {
                     TopAppBar(
                         title = {
-                            Text(file.nameWithoutExtension, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
+                            Text(file.nameWithoutExtension, style = MaterialTheme.typography.titleMedium)
                         },
                         navigationIcon = {
                             IconButton(onClick = { viewModel.closeActiveNote() }) {
@@ -324,7 +323,7 @@ fun NotesListScreen(
                             }
                         },
                         colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.surface
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer
                         )
                     )
                 }
@@ -539,8 +538,8 @@ private fun FileOrFolderItem(
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .clickable { onClick() },
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
     ) {
         Row(
@@ -592,7 +591,7 @@ private fun FileOrFolderItem(
 
             // More Options Menu
             Box {
-                IconButton(onClick = { showMenu = true }, modifier = Modifier.size(32.dp)) {
+                IconButton(onClick = { showMenu = true }, modifier = Modifier.size(48.dp)) {
                     Icon(
                         imageVector = Icons.Rounded.MoreVert,
                         contentDescription = "Tùy chọn",

@@ -110,8 +110,8 @@ fun MarkdownViewer(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 6.dp),
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
             border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
         ) {
             Column(modifier = Modifier.padding(14.dp)) {
@@ -132,8 +132,8 @@ fun MarkdownViewer(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (totalCount > 0) {
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                                shape = MaterialTheme.shapes.extraSmall,
+                                color = MaterialTheme.colorScheme.primaryContainer,
                                 modifier = Modifier.padding(end = 6.dp)
                             ) {
                                 Text(
@@ -260,8 +260,8 @@ fun MarkdownViewer(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 6.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f),
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
             border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
         ) {
             Row(
@@ -283,7 +283,7 @@ fun MarkdownViewer(
                     },
                     modifier = Modifier.weight(1f),
                     singleLine = true,
-                    shape = RoundedCornerShape(20.dp),
+                    shape = MaterialTheme.shapes.medium,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = {
                         if (newTaskText.isNotBlank()) {
@@ -360,8 +360,8 @@ private fun TaskCardItem(
             .clip(RoundedCornerShape(14.dp))
             .clickable { onCheckedChange(!task.isChecked) },
         shape = RoundedCornerShape(14.dp),
-        color = if (task.isChecked) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+        color = if (task.isChecked) MaterialTheme.colorScheme.surfaceContainerLow
+        else MaterialTheme.colorScheme.surfaceContainer,
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
             if (task.isChecked) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
@@ -398,7 +398,7 @@ private fun TaskCardItem(
             if (onUpdateText != null) {
                 IconButton(
                     onClick = { showEditDialog = true },
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Edit,
@@ -412,7 +412,7 @@ private fun TaskCardItem(
             if (onDelete != null) {
                 IconButton(
                     onClick = { showDeleteConfirm = true },
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Delete,
@@ -558,7 +558,7 @@ private fun BlockQuoteItem(text: String) {
             .fillMaxWidth()
             .padding(vertical = 3.dp),
         shape = RoundedCornerShape(8.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+        color = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Row(modifier = Modifier.padding(10.dp)) {
             Box(
@@ -658,7 +658,6 @@ fun ModernMarkdownEditorDialog(
                     title = {
                         Text(
                             text = "Soạn thảo Markdown",
-                            fontWeight = FontWeight.SemiBold,
                             style = MaterialTheme.typography.titleMedium
                         )
                     },
@@ -678,14 +677,14 @@ fun ModernMarkdownEditorDialog(
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer
                     )
                 )
             },
             bottomBar = {
                 if (selectedTab == 0) {
                     Surface(
-                        color = MaterialTheme.colorScheme.surface,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
                         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -717,18 +716,18 @@ fun ModernMarkdownEditorDialog(
             ) {
                 PrimaryTabRow(
                     selectedTabIndex = selectedTab,
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
                     contentColor = MaterialTheme.colorScheme.primary
                 ) {
                     Tab(
                         selected = selectedTab == 0,
                         onClick = { selectedTab = 0 },
-                        text = { Text("Soạn thảo", fontWeight = FontWeight.Medium) }
+                        text = { Text("Soạn thảo", style = MaterialTheme.typography.labelLarge) }
                     )
                     Tab(
                         selected = selectedTab == 1,
                         onClick = { selectedTab = 1 },
-                        text = { Text("Xem trước", fontWeight = FontWeight.Medium) }
+                        text = { Text("Xem trước", style = MaterialTheme.typography.labelLarge) }
                     )
                 }
 
@@ -739,7 +738,7 @@ fun ModernMarkdownEditorDialog(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(16.dp),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = MaterialTheme.shapes.small,
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                             unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -776,9 +775,11 @@ fun ModernMarkdownEditorDialog(
 @Composable
 private fun ToolbarButton(label: String, onClick: () -> Unit) {
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.clickable { onClick() }
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier
+            .height(48.dp)
+            .clickable { onClick() }
     ) {
         Text(
             text = label,

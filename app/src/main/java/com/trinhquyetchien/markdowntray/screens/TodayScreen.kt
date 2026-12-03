@@ -94,20 +94,18 @@ fun TodayScreen(
                 Column {
                     Text(
                         text = fullDateTitle,
-                        fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleMedium
                     )
                     if (isViewingToday) {
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                            shape = MaterialTheme.shapes.extraSmall,
+                            color = MaterialTheme.colorScheme.primaryContainer,
                             modifier = Modifier.padding(top = 2.dp)
                         ) {
                             Text(
                                 text = "Hôm nay",
-                                style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.labelMedium,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
@@ -145,7 +143,7 @@ fun TodayScreen(
                 }
             },
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface
+                containerColor = MaterialTheme.colorScheme.surfaceContainer
             )
         )
 
@@ -230,8 +228,8 @@ private fun OverdueTasksHeader(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = androidx.compose.foundation.BorderStroke(1.dp, StatusOrange.copy(alpha = 0.25f))
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
@@ -287,7 +285,7 @@ private fun OverdueTasksHeader(
                 ) {
                     tasks.forEach { task ->
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
+                            shape = MaterialTheme.shapes.small,
                             color = MaterialTheme.colorScheme.surface,
                             border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
                             modifier = Modifier.fillMaxWidth()
@@ -324,7 +322,7 @@ private fun OverdueTasksHeader(
 
                                 IconButton(
                                     onClick = { onMoveToToday(task) },
-                                    modifier = Modifier.size(32.dp)
+                                    modifier = Modifier.size(48.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Rounded.ArrowForward,

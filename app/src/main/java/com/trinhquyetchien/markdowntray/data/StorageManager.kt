@@ -232,6 +232,14 @@ class StorageManager(private val context: Context) {
         }
     }
 
+    fun setStandaloneAlarmEnabled(id: String, enabled: Boolean): Boolean {
+        val alarms = loadStandaloneAlarms()
+        val updated = alarms.map { alarm ->
+            if (alarm.id == id) alarm.copy(isEnabled = enabled) else alarm
+        }
+        return if (updated.any { it.id == id }) saveStandaloneAlarms(updated) else false
+    }
+
     fun getNotesRootFolder(): File {
         val dir = File(notesRootDir)
         if (!dir.exists()) {

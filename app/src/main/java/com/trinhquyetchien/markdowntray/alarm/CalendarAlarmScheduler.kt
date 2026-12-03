@@ -19,6 +19,7 @@ import org.json.JSONArray
 object CalendarAlarmScheduler {
     const val CHANNEL_ID = "full_alarm_channel"
     private const val CHANNEL_NAME = "Chuông Báo thức"
+    private const val LOOKAHEAD_DAYS = 366
 
     fun createNotificationChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -50,8 +51,25 @@ object CalendarAlarmScheduler {
     fun scheduleUpcomingAlarms(context: Context, storageManager: StorageManager) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
 
+        // Reconcile the alarms that belong to the current files before adding the
+        // next occurrences. This prevents a disabled alarm from firing with an
+        // old PendingIntent after the user edits it.
+        cancelKnownAlarms(context, alarmManager, storageManager)
         scheduleCalendarAlarms(context, alarmManager, storageManager)
         scheduleStandaloneAlarms(context, alarmManager, storageManager)
+    }
+
+    private fun cancelKnownAlarms(
+        context: Context,
+        alarmManager: AlarmManager,
+        storageManager: StorageManager
+    ) {
+        CalendarRepositoryIds.readCalendarIds(storageManager.getCalendarFile()).forEach { id ->
+            cancelAlarm(context, alarmManager, requestCodeForCalendar(id))
+        }
+        storageManager.loadStandaloneAlarms().forEach { alarm ->
+            cancelAlarm(context, alarmManager, requestCodeForStandalone(alarm.id))
+        }
     }
 
     private fun scheduleCalendarAlarms(context: Context, alarmManager: AlarmManager, storageManager: StorageManager) {
@@ -59,9 +77,6 @@ object CalendarAlarmScheduler {
         if (!file.exists()) return
 
         val now = Calendar.getInstance()
-        val nowMs = now.timeInMillis
-        val todayStr = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(now.time)
-        val jsWeekday = (now.get(Calendar.DAY_OF_WEEK) - 1) // 0=Sun, 1=Mon, ..., 6=Sat
 
         try {
             val content = file.readText(Charsets.UTF_8).trim()
@@ -73,78 +88,80 @@ object CalendarAlarmScheduler {
                 val evStart = ev.optString("start")
                 if (evStart.length < 16) continue
 
-                val evDate = evStart.substring(0, 10)
-                val evTime = evStart.substring(11, 16)
-                val parts = evTime.split(":")
-                if (parts.size < 2) continue
-                val evHour = parts[0].toIntOrNull() ?: continue
-                val evMin = parts[1].toIntOrNull() ?: continue
+                if (!ev.optBoolean("alarmEnabled", false)) continue
 
-                var isToday = false
-                val repeatDays = ev.optJSONArray("repeatDays")
-                if (repeatDays != null && repeatDays.length() > 0) {
-                    val repeatList = mutableListOf<Int>()
-                    for (j in 0 until repeatDays.length()) {
-                        repeatList.add(repeatDays.getInt(j))
-                    }
-                    val anchorDateStr = evDate
-                    if (anchorDateStr <= todayStr && repeatList.contains(jsWeekday)) {
-                        val excDates = ev.optJSONArray("exceptionDates")
-                        var isException = false
-                        if (excDates != null) {
-                            for (k in 0 until excDates.length()) {
-                                if (excDates.getString(k) == todayStr) {
-                                    isException = true
-                                    break
-                                }
-                            }
-                        }
-                        val untilDate = ev.optString("untilDate")
-                        if (!isException && (untilDate.isEmpty() || todayStr < untilDate)) {
-                            isToday = true
-                        }
-                    }
-                } else {
-                    if (evDate == todayStr) {
-                        isToday = true
-                    }
-                }
+                val targetCal = findNextCalendarAlarm(ev, now) ?: continue
+                val leadMinutes = ev.optInt("alarmLeadMinutes", 0)
+                val title = ev.optString("title", "Lịch biểu")
+                val note = ev.optString("note", "")
+                val leadText = if (leadMinutes > 0) " (Trước $leadMinutes phút)" else ""
+                val displayTitle = "[Lịch] $title$leadText"
+                val requestCode = requestCodeForCalendar(ev.optString("id", "calendar_$i"))
 
-                if (isToday) {
-                    val alarmEnabled = ev.optBoolean("alarmEnabled", false)
-                    if (!alarmEnabled) continue
-
-                    val leadMinutes = ev.optInt("alarmLeadMinutes", 0)
-                    val targetCal = Calendar.getInstance().apply {
-                        set(Calendar.HOUR_OF_DAY, evHour)
-                        set(Calendar.MINUTE, evMin)
-                        set(Calendar.SECOND, 0)
-                        set(Calendar.MILLISECOND, 0)
-                        add(Calendar.MINUTE, -leadMinutes)
-                    }
-
-                    val targetMs = targetCal.timeInMillis
-                    if (targetMs > nowMs) {
-                        val title = ev.optString("title", "Lịch biểu")
-                        val note = ev.optString("note", "")
-                        val leadText = if (leadMinutes > 0) " (Trước $leadMinutes phút)" else ""
-                        val displayTitle = "[Lịch] $title$leadText"
-                        val requestCode = (ev.optString("id", "${i}_$targetMs").hashCode() and 0x7FFFFFFF)
-
-                        setAlarm(context, alarmManager, targetMs, requestCode, displayTitle, note)
-                    }
-                }
+                setAlarm(context, alarmManager, targetCal.timeInMillis, requestCode, displayTitle, note)
             }
         } catch (e: Exception) {
             e.printStackTrace()
         }
     }
 
+    private fun findNextCalendarAlarm(event: org.json.JSONObject, now: Calendar): Calendar? {
+        val start = event.optString("start")
+        if (start.length < 16) return null
+
+        val anchorDate = start.substring(0, 10)
+        val timeParts = start.substring(11, 16).split(":")
+        val hour = timeParts.getOrNull(0)?.toIntOrNull() ?: return null
+        val minute = timeParts.getOrNull(1)?.toIntOrNull() ?: return null
+        val leadMinutes = event.optInt("alarmLeadMinutes", 0)
+        val repeatDays = buildList {
+            event.optJSONArray("repeatDays")?.let { array ->
+                for (index in 0 until array.length()) add(array.optInt(index))
+            }
+        }
+
+        if (repeatDays.isEmpty()) {
+            val date = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).parse(anchorDate) ?: return null
+            return Calendar.getInstance().apply {
+                time = date
+                set(Calendar.HOUR_OF_DAY, hour)
+                set(Calendar.MINUTE, minute)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+                add(Calendar.MINUTE, -leadMinutes)
+            }.takeIf { it.timeInMillis > now.timeInMillis }
+        }
+
+        val untilDate = event.optString("untilDate")
+        val exceptionDates = buildSet {
+            event.optJSONArray("exceptionDates")?.let { array ->
+                for (index in 0 until array.length()) add(array.optString(index))
+            }
+        }
+
+        for (offset in 0..LOOKAHEAD_DAYS) {
+            val candidate = now.clone() as Calendar
+            candidate.add(Calendar.DAY_OF_YEAR, offset)
+            val candidateDate = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(candidate.time)
+            if (candidateDate < anchorDate) continue
+            if (untilDate.isNotEmpty() && candidateDate >= untilDate) break
+            if ((candidate.get(Calendar.DAY_OF_WEEK) - 1) !in repeatDays) continue
+            if (candidateDate in exceptionDates) continue
+
+            candidate.set(Calendar.HOUR_OF_DAY, hour)
+            candidate.set(Calendar.MINUTE, minute)
+            candidate.set(Calendar.SECOND, 0)
+            candidate.set(Calendar.MILLISECOND, 0)
+            candidate.add(Calendar.MINUTE, -leadMinutes)
+            if (candidate.timeInMillis > now.timeInMillis) return candidate
+        }
+        return null
+    }
+
     private fun scheduleStandaloneAlarms(context: Context, alarmManager: AlarmManager, storageManager: StorageManager) {
         val standaloneAlarms = storageManager.loadStandaloneAlarms()
         val now = Calendar.getInstance()
         val nowMs = now.timeInMillis
-        val jsWeekday = (now.get(Calendar.DAY_OF_WEEK) - 1) // 0=Sun..6=Sat
 
         for (alarm in standaloneAlarms) {
             if (!alarm.isEnabled) continue
@@ -154,10 +171,19 @@ object CalendarAlarmScheduler {
             val targetMs = nextCal.timeInMillis
             if (targetMs > nowMs) {
                 val title = if (alarm.title.isNotBlank()) alarm.title else "Báo thức"
-                val requestCode = (("standalone_" + alarm.id).hashCode() and 0x7FFFFFFF)
+                val requestCode = requestCodeForStandalone(alarm.id)
                 val note = String.format(Locale.getDefault(), "%02d:%02d", alarm.hour, alarm.minute)
 
-                setAlarm(context, alarmManager, targetMs, requestCode, title, note)
+                setAlarm(
+                    context,
+                    alarmManager,
+                    targetMs,
+                    requestCode,
+                    title,
+                    note,
+                    standaloneId = alarm.id,
+                    standaloneRepeating = alarm.repeatDays.isNotEmpty()
+                )
             }
         }
     }
@@ -171,7 +197,8 @@ object CalendarAlarmScheduler {
         }
 
         if (alarm.repeatDays.isEmpty()) {
-            // Once alarm: if past today, schedule for tomorrow
+            // A one-off alarm has no date field, so a time that has already
+            // passed today is interpreted as tomorrow.
             if (target.timeInMillis <= now.timeInMillis) {
                 target.add(Calendar.DAY_OF_YEAR, 1)
             }
@@ -202,12 +229,16 @@ object CalendarAlarmScheduler {
         triggerAtMs: Long,
         requestCode: Int,
         title: String,
-        note: String
+        note: String,
+        standaloneId: String? = null,
+        standaloneRepeating: Boolean = false
     ) {
         val intent = Intent(context, CalendarAlarmReceiver::class.java).apply {
             putExtra(CalendarAlarmReceiver.EXTRA_TITLE, title)
             putExtra(CalendarAlarmReceiver.EXTRA_NOTE, note)
             putExtra(CalendarAlarmReceiver.EXTRA_ID, requestCode)
+            standaloneId?.let { putExtra(CalendarAlarmReceiver.EXTRA_STANDALONE_ID, it) }
+            putExtra(CalendarAlarmReceiver.EXTRA_STANDALONE_REPEATING, standaloneRepeating)
         }
 
         val pendingIntent = PendingIntent.getBroadcast(
@@ -252,6 +283,11 @@ object CalendarAlarmScheduler {
     }
 
     fun cancelAlarm(context: Context, requestCode: Int) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        cancelAlarm(context, alarmManager, requestCode)
+    }
+
+    private fun cancelAlarm(context: Context, alarmManager: AlarmManager, requestCode: Int) {
         val intent = Intent(context, CalendarAlarmReceiver::class.java)
         val pendingIntent = PendingIntent.getBroadcast(
             context,
@@ -259,7 +295,26 @@ object CalendarAlarmScheduler {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
-        alarmManager?.cancel(pendingIntent)
+        alarmManager.cancel(pendingIntent)
+    }
+
+    private fun requestCodeForCalendar(id: String): Int = (id.hashCode() and 0x7FFFFFFF)
+
+    private fun requestCodeForStandalone(id: String): Int = (("standalone_$id").hashCode() and 0x7FFFFFFF)
+
+    private object CalendarRepositoryIds {
+        fun readCalendarIds(file: java.io.File): List<String> {
+            return try {
+                if (!file.exists()) return emptyList()
+                val array = JSONArray(file.readText(Charsets.UTF_8).trim())
+                buildList {
+                    for (index in 0 until array.length()) {
+                        array.optJSONObject(index)?.optString("id")?.takeIf { it.isNotEmpty() }?.let(::add)
+                    }
+                }
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
     }
 }
