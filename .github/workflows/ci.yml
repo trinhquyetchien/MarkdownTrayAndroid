@@ -2,10 +2,14 @@ name: Android CI / CD
 
 on:
   push:
-    branches: [ "main" ]
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag, for example v1.0.0"
+        required: true
+        default: "v1.0.0"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -13,8 +17,10 @@ concurrency:
 
 jobs:
   build-and-release:
-    name: Build APK & Release
+    name: Build APK & Create Release
     runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
 
     permissions:
       contents: write
@@ -46,7 +52,7 @@ jobs:
         run: |
           SHORT_SHA=$(git rev-parse --short HEAD)
           TIMESTAMP=$(date +'%Y%m%d_%H%M%S')
-          APK_NAME="MarkdownTray-debug.apk"
+          APK_NAME="MarkdownTray-${RELEASE_TAG}.apk"
           cp app/build/outputs/apk/debug/app-debug.apk "${APK_NAME}"
           test -s "${APK_NAME}"
           echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
@@ -58,31 +64,26 @@ jobs:
       - name: Upload APK file
         uses: actions/upload-artifact@v4
         with:
-          name: MarkdownTray-debug-apk
+          name: MarkdownTray-${{ env.RELEASE_TAG }}-apk
           path: ${{ steps.prep.outputs.apk_name }}
           if-no-files-found: error
           retention-days: 30
 
-      - name: Create or Update Rolling GitHub Pre-Release
+      - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
-        if: github.ref == 'refs/heads/main'
         with:
-          tag_name: "nightly"
-          name: "MarkdownTray Nightly Build (${{ steps.prep.outputs.short_sha }})"
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: "MarkdownTray ${{ env.RELEASE_TAG }}"
           body: |
-            ### 🚀 MarkdownTray Android Nightly Build
+            ### MarkdownTray Android Release
+            - **Version**: `${{ env.RELEASE_TAG }}`
             - **Commit**: [${{ steps.prep.outputs.short_sha }}](https://github.com/${{ github.repository }}/commit/${{ github.sha }})
             - **Build Time**: ${{ steps.prep.outputs.timestamp }}
-            - **Tính năng nổi bật**:
-              - 100% Native Jetpack Compose (không còn WebView / HTML).
-              - Kiến trúc MVVM hoàn chỉnh kết hợp StateFlow.
-              - Theme Emerald Green hiện đại, icon Outlined thanh lịch.
-              - Font chữ tiếng Việt Be Vietnam Pro sắc nét.
-              - Tự động đồng bộ file `calendar.json` và Markdown với Syncthing.
             
-            Tải ngay tệp APK đính kèm bên dưới để cài đặt trên thiết bị Android:
+            Tải file APK bên dưới để cài đặt trên thiết bị Android.
           files: |
             ${{ steps.prep.outputs.apk_name }}
-          prerelease: true
+          draft: false
+          prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
