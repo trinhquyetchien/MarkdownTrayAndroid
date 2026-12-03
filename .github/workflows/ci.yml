@@ -39,24 +39,28 @@ jobs:
         run: ./gradlew testDebugUnitTest
 
       - name: Build Debug APK
-        run: ./gradlew assembleDebug
+        run: ./gradlew assembleDebug --stacktrace
 
-      - name: Prepare APK artifact name
+      - name: Export APK file
         id: prep
         run: |
           SHORT_SHA=$(git rev-parse --short HEAD)
           TIMESTAMP=$(date +'%Y%m%d_%H%M%S')
-          APK_NAME="MarkdownTray-${SHORT_SHA}.apk"
+          APK_NAME="MarkdownTray-debug.apk"
           cp app/build/outputs/apk/debug/app-debug.apk "${APK_NAME}"
-          echo "apk_name=${APK_NAME}" >> $GITHUB_OUTPUT
+          test -s "${APK_NAME}"
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
           echo "short_sha=${SHORT_SHA}" >> $GITHUB_OUTPUT
           echo "timestamp=${TIMESTAMP}" >> $GITHUB_OUTPUT
+          echo "APK_FILE=${APK_NAME}"
+          ls -lh "${APK_NAME}"
 
-      - name: Upload Debug APK Artifact
+      - name: Upload APK file
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.prep.outputs.apk_name }}
+          name: MarkdownTray-debug-apk
           path: ${{ steps.prep.outputs.apk_name }}
+          if-no-files-found: error
           retention-days: 30
 
       - name: Create or Update Rolling GitHub Pre-Release
