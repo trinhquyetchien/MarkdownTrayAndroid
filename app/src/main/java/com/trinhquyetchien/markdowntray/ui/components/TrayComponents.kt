@@ -93,6 +93,18 @@ fun TrayChoice(label: String, selected: Boolean, onClick: () -> Unit, modifier: 
     }
 }
 
+private fun formatDurationVi(totalMinutes: Int): String {
+    if (totalMinutes <= 0) return "0 phút"
+    val days = totalMinutes / 1440
+    val hours = (totalMinutes % 1440) / 60
+    val mins = totalMinutes % 60
+    val parts = mutableListOf<String>()
+    if (days > 0) parts.add("$days ngày")
+    if (hours > 0) parts.add("$hours giờ")
+    if (mins > 0) parts.add("$mins phút")
+    return parts.joinToString(" ")
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ReminderSettingsSection(
@@ -107,20 +119,67 @@ fun ReminderSettingsSection(
     untilDue: Boolean,
     onUntilDueChange: (Boolean) -> Unit,
     untilDueLabel: String = "Nhắc cho tới khi tới hạn",
+    deadlineTimeMillis: Long? = null,
     modifier: Modifier = Modifier
 ) {
-    val leadPresets = listOf(0, 5, 15, 30, 60)
-    val intervalPresets = listOf(0, 5, 10, 15, 30, 60)
-    val countPresets = listOf(2, 3, 5, 10)
+    val nowMillis = remember(deadlineTimeMillis, reminderType) { System.currentTimeMillis() }
+    val maxLeadMinutes = remember(deadlineTimeMillis, nowMillis) {
+        deadlineTimeMillis?.let { ((it - nowMillis) / 60_000L).toInt().coerceAtLeast(0) }
+    }
 
-    var showCustomLead by remember(leadMinutes) { mutableStateOf(leadMinutes !in leadPresets) }
-    var customLeadText by remember(leadMinutes) { mutableStateOf(if (leadMinutes > 0) leadMinutes.toString() else "") }
+    val alarmPresets = listOf(
+        0 to "Đúng giờ",
+        5 to "5 phút",
+        15 to "15 phút",
+        30 to "30 phút",
+        60 to "1 giờ",
+        120 to "2 giờ",
+        1440 to "1 ngày"
+    )
+    val countPresets = listOf(1, 2, 3, 5, 10)
 
-    var showCustomInterval by remember(intervalMinutes) { mutableStateOf(intervalMinutes !in intervalPresets) }
-    var customIntervalText by remember(intervalMinutes) { mutableStateOf(if (intervalMinutes > 0) intervalMinutes.toString() else "") }
+    var showCustomAlarm by remember(leadMinutes) {
+        mutableStateOf(leadMinutes !in alarmPresets.map { it.first })
+    }
+    var customAlarmUnit by remember { mutableStateOf("phút") } // "phút", "giờ", "ngày"
+    var customAlarmText by remember(leadMinutes) {
+        mutableStateOf(
+            when {
+                leadMinutes <= 0 -> ""
+                leadMinutes % 1440 == 0 -> (leadMinutes / 1440).toString()
+                leadMinutes % 60 == 0 -> (leadMinutes / 60).toString()
+                else -> leadMinutes.toString()
+            }
+        )
+    }
+    var alarmExceedsDeadline by remember { mutableStateOf(false) }
 
-    var showCustomCount by remember(repeatCount) { mutableStateOf(repeatCount > 1 && repeatCount !in countPresets) }
-    var customCountText by remember(repeatCount) { mutableStateOf(if (repeatCount > 1) repeatCount.toString() else "2") }
+    var showCustomCount by remember(repeatCount) { mutableStateOf(repeatCount !in countPresets) }
+    var customCountText by remember(repeatCount) { mutableStateOf(repeatCount.coerceAtLeast(1).toString()) }
+
+    fun applyNotificationAutoSchedule(count: Int) {
+        val safeCount = count.coerceAtLeast(1)
+        onRepeatCountChange(safeCount)
+        if (safeCount <= 1) {
+            onIntervalChange(0)
+            onLeadMinutesChange(0)
+            onUntilDueChange(false)
+            return
+        }
+        val totalMins = maxLeadMinutes
+        if (totalMins != null && totalMins > 0) {
+            val calcInterval = (totalMins / safeCount).coerceAtLeast(1)
+            val calcLead = (calcInterval * (safeCount - 1)).coerceAtMost(totalMins)
+            onIntervalChange(calcInterval)
+            onLeadMinutesChange(calcLead)
+            onUntilDueChange(true)
+        } else {
+            val fallbackInterval = if (intervalMinutes > 0) intervalMinutes else 10
+            onIntervalChange(fallbackInterval)
+            onLeadMinutesChange(fallbackInterval * (safeCount - 1))
+            onUntilDueChange(false)
+        }
+    }
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(TraySpace.md)) {
         // 1. Kiểu nhắc nhở
@@ -144,198 +203,210 @@ fun ReminderSettingsSection(
                 TrayChoice(
                     label = "Thông báo",
                     selected = reminderType == ReminderType.NOTIFICATION,
-                    onClick = { onReminderTypeChange(ReminderType.NOTIFICATION) },
+                    onClick = {
+                        onReminderTypeChange(ReminderType.NOTIFICATION)
+                        applyNotificationAutoSchedule(repeatCount.coerceAtLeast(1))
+                    },
                     modifier = Modifier.weight(1f)
                 )
             }
         }
 
-        // 2. Nhắc trước bao nhiêu phút
-        Column(verticalArrangement = Arrangement.spacedBy(TraySpace.xs)) {
-            Text(
-                text = "Nhắc trước (phút):",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(TraySpace.xs),
-                verticalArrangement = Arrangement.spacedBy(TraySpace.xs)
-            ) {
-                listOf(0 to "Đúng giờ", 5 to "5 phút", 15 to "15 phút", 30 to "30 phút", 60 to "60 phút").forEach { (mins, label) ->
-                    TrayChoice(
-                        label = label,
-                        selected = !showCustomLead && leadMinutes == mins,
-                        onClick = {
-                            showCustomLead = false
-                            onLeadMinutesChange(mins)
-                            if (mins == 0 && untilDue) onUntilDueChange(false)
-                        }
-                    )
-                }
-                TrayChoice(
-                    label = "Tùy chỉnh",
-                    selected = showCustomLead,
-                    onClick = {
-                        showCustomLead = true
-                        if (customLeadText.isBlank()) customLeadText = if (leadMinutes > 0) leadMinutes.toString() else "10"
-                        onLeadMinutesChange(customLeadText.toIntOrNull()?.coerceAtLeast(1) ?: 10)
-                    }
-                )
-            }
-            if (showCustomLead) {
-                OutlinedTextField(
-                    value = customLeadText,
-                    onValueChange = { raw ->
-                        val digits = raw.filter { it.isDigit() }.take(4)
-                        customLeadText = digits
-                        onLeadMinutesChange(digits.toIntOrNull()?.coerceAtLeast(0) ?: 0)
-                    },
-                    label = { Text("Số phút nhắc trước") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        }
-
-        // 3. Cách nhau bao lâu nhắc 1 lần
-        Column(verticalArrangement = Arrangement.spacedBy(TraySpace.xs)) {
-            Text(
-                text = "Cách nhau bao lâu nhắc 1 lần:",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(TraySpace.xs),
-                verticalArrangement = Arrangement.spacedBy(TraySpace.xs)
-            ) {
-                listOf(0 to "Không lặp", 5 to "5 phút", 10 to "10 phút", 15 to "15 phút", 30 to "30 phút", 60 to "60 phút").forEach { (mins, label) ->
-                    TrayChoice(
-                        label = label,
-                        selected = !showCustomInterval && intervalMinutes == mins,
-                        onClick = {
-                            showCustomInterval = false
-                            onIntervalChange(mins)
-                            if (mins > 0 && repeatCount < 2) {
-                                onRepeatCountChange(3)
-                            } else if (mins == 0) {
-                                onRepeatCountChange(1)
-                                if (untilDue) onUntilDueChange(false)
-                            }
-                        }
-                    )
-                }
-                TrayChoice(
-                    label = "Tùy chỉnh",
-                    selected = showCustomInterval,
-                    onClick = {
-                        showCustomInterval = true
-                        if (customIntervalText.isBlank()) customIntervalText = if (intervalMinutes > 0) intervalMinutes.toString() else "10"
-                        val parsed = customIntervalText.toIntOrNull()?.coerceAtLeast(1) ?: 10
-                        onIntervalChange(parsed)
-                        if (repeatCount < 2) onRepeatCountChange(3)
-                    }
-                )
-            }
-            if (showCustomInterval) {
-                OutlinedTextField(
-                    value = customIntervalText,
-                    onValueChange = { raw ->
-                        val digits = raw.filter { it.isDigit() }.take(4)
-                        customIntervalText = digits
-                        val parsed = digits.toIntOrNull()?.coerceAtLeast(0) ?: 0
-                        onIntervalChange(parsed)
-                        if (parsed > 0 && repeatCount < 2) onRepeatCountChange(3)
-                    },
-                    label = { Text("Khoảng cách lặp (phút)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        }
-
-        // 4. Số lần nhắc hoặc nhắc cho tới khi tới hạn
-        if (intervalMinutes > 0) {
-            if (leadMinutes > 0) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(TraySpace.sm)
-                ) {
-                    TrayChoice(
-                        label = "Theo số lần",
-                        selected = !untilDue,
-                        onClick = { onUntilDueChange(false) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    TrayChoice(
-                        label = untilDueLabel,
-                        selected = untilDue,
-                        onClick = { onUntilDueChange(true) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-
-            if (untilDue && leadMinutes > 0) {
-                val approxCount = (leadMinutes / intervalMinutes) + 1
+        if (reminderType == ReminderType.ALARM) {
+            // MODE BÁO THỨC: Chọn báo thức trước (phút, giờ, ngày) + custom không vượt quá deadline
+            Column(verticalArrangement = Arrangement.spacedBy(TraySpace.xs)) {
                 Text(
-                    text = "Sẽ nhắc $approxCount lần, bắt đầu trước ${leadMinutes}p và lặp mỗi ${intervalMinutes}p cho tới hạn.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary
+                    text = "Báo thức trước:",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(TraySpace.xs)) {
-                    Text(
-                        text = "Số lần nhắc nhở:",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(TraySpace.xs),
-                        verticalArrangement = Arrangement.spacedBy(TraySpace.xs)
-                    ) {
-                        countPresets.forEach { count ->
-                            TrayChoice(
-                                label = "$count lần",
-                                selected = !showCustomCount && repeatCount == count,
-                                onClick = {
-                                    showCustomCount = false
-                                    onRepeatCountChange(count)
-                                }
-                            )
-                        }
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(TraySpace.xs),
+                    verticalArrangement = Arrangement.spacedBy(TraySpace.xs)
+                ) {
+                    alarmPresets.forEach { (mins, label) ->
+                        val disabled = maxLeadMinutes != null && mins > maxLeadMinutes
                         TrayChoice(
-                            label = "Tùy chỉnh",
-                            selected = showCustomCount,
+                            label = label,
+                            selected = !showCustomAlarm && leadMinutes == mins,
                             onClick = {
-                                showCustomCount = true
-                                if (customCountText.isBlank()) customCountText = repeatCount.coerceAtLeast(2).toString()
-                                onRepeatCountChange(customCountText.toIntOrNull()?.coerceAtLeast(2) ?: 2)
+                                if (!disabled) {
+                                    showCustomAlarm = false
+                                    alarmExceedsDeadline = false
+                                    onLeadMinutesChange(mins)
+                                    onIntervalChange(0)
+                                    onRepeatCountChange(1)
+                                    onUntilDueChange(false)
+                                }
                             }
                         )
                     }
-                    if (showCustomCount) {
+                    TrayChoice(
+                        label = "Tùy chỉnh",
+                        selected = showCustomAlarm,
+                        onClick = {
+                            showCustomAlarm = true
+                            if (customAlarmText.isBlank()) {
+                                customAlarmText = if (leadMinutes > 0) leadMinutes.toString() else "10"
+                                customAlarmUnit = "phút"
+                            }
+                        }
+                    )
+                }
+
+                if (showCustomAlarm) {
+                    Spacer(modifier = Modifier.height(TraySpace.xs))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(TraySpace.xs)
+                    ) {
+                        listOf("phút", "giờ", "ngày").forEach { unit ->
+                            TrayChoice(
+                                label = unit.replaceFirstChar { it.uppercase() },
+                                selected = customAlarmUnit == unit,
+                                onClick = {
+                                    customAlarmUnit = unit
+                                    val rawVal = customAlarmText.toIntOrNull() ?: 0
+                                    val multiplier = when (unit) {
+                                        "giờ" -> 60
+                                        "ngày" -> 1440
+                                        else -> 1
+                                    }
+                                    val total = rawVal * multiplier
+                                    if (maxLeadMinutes != null && total > maxLeadMinutes) {
+                                        alarmExceedsDeadline = true
+                                        onLeadMinutesChange(maxLeadMinutes)
+                                    } else {
+                                        alarmExceedsDeadline = false
+                                        onLeadMinutesChange(total)
+                                    }
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = customAlarmText,
+                        onValueChange = { raw ->
+                            val digits = raw.filter { it.isDigit() }.take(4)
+                            customAlarmText = digits
+                            val num = digits.toIntOrNull() ?: 0
+                            val multiplier = when (customAlarmUnit) {
+                                "giờ" -> 60
+                                "ngày" -> 1440
+                                else -> 1
+                            }
+                            val total = num * multiplier
+                            if (maxLeadMinutes != null && total > maxLeadMinutes) {
+                                alarmExceedsDeadline = true
+                                onLeadMinutesChange(maxLeadMinutes)
+                            } else {
+                                alarmExceedsDeadline = false
+                                onLeadMinutesChange(total)
+                            }
+                        },
+                        label = { Text("Thời gian báo thức trước ($customAlarmUnit)") },
+                        singleLine = true,
+                        isError = alarmExceedsDeadline,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (alarmExceedsDeadline && maxLeadMinutes != null) {
+                        Text(
+                            text = "Không được vượt quá thời gian deadline (tối đa ${formatDurationVi(maxLeadMinutes)}).",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            }
+        } else {
+            // MODE THÔNG BÁO: Tính từ thời điểm đặt tới deadline, chỉ chọn số lần nhắc nhở, hệ thống tự tính
+            Column(verticalArrangement = Arrangement.spacedBy(TraySpace.xs)) {
+                if (maxLeadMinutes != null) {
+                    Text(
+                        text = if (maxLeadMinutes > 0) {
+                            "Thời gian tới deadline: ${formatDurationVi(maxLeadMinutes)}"
+                        } else {
+                            "Đã tới hoặc quá thời gian deadline."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Text(
+                    text = "Số lần nhắc nhở:",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(TraySpace.xs),
+                    verticalArrangement = Arrangement.spacedBy(TraySpace.xs)
+                ) {
+                    countPresets.forEach { count ->
+                        TrayChoice(
+                            label = "$count lần",
+                            selected = !showCustomCount && repeatCount == count,
+                            onClick = {
+                                showCustomCount = false
+                                applyNotificationAutoSchedule(count)
+                            }
+                        )
+                    }
+                    TrayChoice(
+                        label = "Tùy chỉnh",
+                        selected = showCustomCount,
+                        onClick = {
+                            showCustomCount = true
+                            if (customCountText.isBlank()) customCountText = repeatCount.coerceAtLeast(1).toString()
+                        }
+                    )
+                }
+
+                if (showCustomCount) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(TraySpace.sm),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         OutlinedTextField(
                             value = customCountText,
                             onValueChange = { raw ->
-                                val digits = raw.filter { it.isDigit() }.take(3)
-                                customCountText = digits
-                                onRepeatCountChange(digits.toIntOrNull()?.coerceAtLeast(1) ?: 1)
+                                customCountText = raw.filter { it.isDigit() }.take(3)
                             },
                             label = { Text("Số lần nhắc") },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.weight(1f)
                         )
+                        Button(
+                            onClick = {
+                                val parsed = customCountText.toIntOrNull()?.coerceAtLeast(1) ?: 1
+                                customCountText = parsed.toString()
+                                applyNotificationAutoSchedule(parsed)
+                            },
+                            shape = MaterialTheme.shapes.small
+                        ) {
+                            Text("Lưu")
+                        }
                     }
                 }
+
+                val summaryText = if (repeatCount <= 1) {
+                    "Hệ thống sẽ nhắc 1 lần đúng giờ."
+                } else {
+                    "Hệ thống tự tính: lặp $repeatCount lần, cách nhau ${formatDurationVi(intervalMinutes)}."
+                }
+                Text(
+                    text = summaryText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
         }
     }

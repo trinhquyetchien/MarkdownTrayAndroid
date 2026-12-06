@@ -349,6 +349,20 @@ private fun DeadlineDetailDialog(
         }
 
         if (reminderEnabled) {
+            val deadlineMillis = remember(executionDate, executionHour, executionMinute) {
+                runCatching {
+                    val cal = Calendar.getInstance()
+                    val parsed = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).parse(executionDate)
+                    if (parsed != null) {
+                        cal.time = parsed
+                    }
+                    cal.set(Calendar.HOUR_OF_DAY, executionHour)
+                    cal.set(Calendar.MINUTE, executionMinute)
+                    cal.set(Calendar.SECOND, 0)
+                    cal.set(Calendar.MILLISECOND, 0)
+                    cal.timeInMillis
+                }.getOrNull()
+            }
             Spacer(modifier = Modifier.height(TraySpace.md))
             ReminderSettingsSection(
                 reminderType = reminderType,
@@ -361,7 +375,8 @@ private fun DeadlineDetailDialog(
                 onRepeatCountChange = { reminderCount = it },
                 untilDue = untilDue,
                 onUntilDueChange = { untilDue = it },
-                untilDueLabel = "Nhắc cho tới khi tới hạn"
+                untilDueLabel = "Nhắc cho tới khi tới hạn",
+                deadlineTimeMillis = deadlineMillis
             )
         }
 

@@ -244,6 +244,15 @@ fun CalendarScreen(
                         modifier = Modifier.weight(1f)
                     )
                 }
+                CalendarViewMode.THREE_DAY -> {
+                    ThreeDayTimelineView(
+                        startDateYMD = uiState.selectedYMD,
+                        todayYMD = uiState.todayYMD,
+                        events = uiState.events,
+                        onOccurrenceClick = { occ -> viewModel.setEditingOccurrence(occ) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
                 CalendarViewMode.TIMELINE -> {
                     // Chế độ "Lịch" (Timeline 24h hỗ trợ kéo thả mượt mà, tránh va chạm, tap/drag tạo mới)
                     DraggableTimelineView(
@@ -481,6 +490,8 @@ private fun TopTimeNavBar(
                 { onViewModeChange(CalendarViewMode.DAY) }, Modifier.weight(1f))
             TrayChoice("Dòng thời gian", viewMode == CalendarViewMode.TIMELINE,
                 { onViewModeChange(CalendarViewMode.TIMELINE) }, Modifier.weight(1f))
+            TrayChoice("3 ngày", viewMode == CalendarViewMode.THREE_DAY,
+                { onViewModeChange(CalendarViewMode.THREE_DAY) }, Modifier.weight(1f))
         }
     }
 }
@@ -1323,6 +1334,149 @@ private fun EventEditDialog(
                 shape = MaterialTheme.shapes.small
             ) {
                 Text("Lưu", fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThreeDayTimelineView(
+    startDateYMD: String,
+    todayYMD: String,
+    events: List<CalendarEvent>,
+    onOccurrenceClick: (CalendarOccurrence) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val days = remember(startDateYMD) {
+        val sdf = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+        val base = runCatching { sdf.parse(startDateYMD) }.getOrNull() ?: java.util.Date()
+        val cal = Calendar.getInstance()
+        (0..2).map { offset ->
+            cal.time = base
+            cal.add(Calendar.DAY_OF_MONTH, offset)
+            val ymd = sdf.format(cal.time)
+            val label = java.text.SimpleDateFormat("EE dd/MM", Locale("vi", "VN")).format(cal.time)
+            ymd to label
+        }
+    }
+
+    val dayOccurrencesMap = remember(events, days) {
+        days.associate { (ymd, _) -> ymd to CalendarUtils.getOccurrencesForDate(events, ymd) }
+    }
+
+    val hourHeight = 56.dp
+    val scrollState = rememberScrollState(initial = 7 * 56) // Start around 07:00
+
+    Column(modifier = modifier.fillMaxSize()) {
+        // Header 3 ngày
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 48.dp, bottom = TraySpace.xs)
+        ) {
+            days.forEach { (ymd, label) ->
+                val isToday = ymd == todayYMD
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 2.dp)
+                        .clip(MaterialTheme.shapes.small)
+                        .background(
+                            if (isToday) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                        )
+                        .padding(vertical = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isToday) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+
+        // Lưới 24 giờ cho 3 ngày
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(scrollState)
+        ) {
+            Row(modifier = Modifier.fillMaxWidth().height(hourHeight * 24)) {
+                // Cột giờ bên trái
+                Column(modifier = Modifier.width(48.dp).height(hourHeight * 24)) {
+                    for (hour in 0..23) {
+                        Box(
+                            modifier = Modifier.height(hourHeight).fillMaxWidth(),
+                            contentAlignment = Alignment.TopCenter
+                        ) {
+                            Text(
+                                text = String.format(Locale.US, "%02d:00", hour),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                // 3 cột ngày
+                days.forEach { (ymd, _) ->
+                    val occs = dayOccurrencesMap[ymd].orEmpty()
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(hourHeight * 24)
+                            .padding(horizontal = 2.dp)
+                    ) {
+                        // Đường kẻ ngang mỗi giờ
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            for (hour in 0..23) {
+                                Box(
+                                    modifier = Modifier
+                                        .height(hourHeight)
+                                        .fillMaxWidth()
+                                        .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                                )
+                            }
+                        }
+
+                        // Các sự kiện trong ngày
+                        occs.forEach { occ ->
+                            val startMins = occ.startHour * 60 + occ.startMinute
+                            val endMins = (occ.endHour * 60 + occ.endMinute).coerceAtLeast(startMins + 30)
+                            val topDp = (startMins / 60f) * hourHeight.value
+                            val heightDp = ((endMins - startMins) / 60f * hourHeight.value).coerceAtLeast(24f)
+
+                            Surface(
+                                modifier = Modifier
+                                    .padding(horizontal = 2.dp)
+                                    .offset(y = topDp.dp)
+                                    .fillMaxWidth()
+                                    .height(heightDp.dp)
+                                    .clickable { onOccurrenceClick(occ) },
+                                shape = MaterialTheme.shapes.small,
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f),
+                                tonalElevation = 2.dp
+                            ) {
+                                Column(modifier = Modifier.padding(4.dp)) {
+                                    Text(
+                                        text = occ.event.title,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
