@@ -23,8 +23,10 @@ data class StandaloneAlarm(
     val repeatDays: List<Int> = emptyList(), // 0=Sun, 1=Mon, ..., 6=Sat (matching JS weekday)
     val isEnabled: Boolean = true,
     val reminderType: ReminderType = ReminderType.ALARM,
+    val leadMinutes: Int = 0,
     val reminderIntervalMinutes: Int = 0,
-    val reminderCount: Int = 1
+    val reminderCount: Int = 1,
+    val untilDue: Boolean = false
 ) {
     fun toJsonObject(): JSONObject {
         val obj = JSONObject()
@@ -38,8 +40,10 @@ data class StandaloneAlarm(
         obj.put("repeatDays", arr)
         obj.put("isEnabled", isEnabled)
         obj.put("reminderType", reminderType.name)
+        obj.put("leadMinutes", leadMinutes)
         obj.put("reminderIntervalMinutes", reminderIntervalMinutes)
         obj.put("reminderCount", reminderCount)
+        obj.put("untilDue", untilDue)
         return obj
     }
 
@@ -61,8 +65,10 @@ data class StandaloneAlarm(
                 repeatDays = repeatDays,
                 isEnabled = obj.optBoolean("isEnabled", true),
                 reminderType = ReminderType.fromString(obj.optString("reminderType", "ALARM")),
+                leadMinutes = obj.optInt("leadMinutes", 0).coerceAtLeast(0),
                 reminderIntervalMinutes = obj.optInt("reminderIntervalMinutes", 0).coerceAtLeast(0),
-                reminderCount = obj.optInt("reminderCount", 1).coerceAtLeast(1)
+                reminderCount = obj.optInt("reminderCount", 1).coerceAtLeast(1),
+                untilDue = obj.optBoolean("untilDue", false)
             )
         }
     }

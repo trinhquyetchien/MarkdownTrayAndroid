@@ -1,7 +1,10 @@
 package com.trinhquyetchien.markdowntray.data
 
+import com.trinhquyetchien.markdowntray.alarm.CalendarAlarmScheduler
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -18,8 +21,10 @@ class ReminderModelTest {
             repeatDays = listOf(1, 3, 5),
             isEnabled = true,
             reminderType = ReminderType.NOTIFICATION,
-            reminderIntervalMinutes = 10,
-            reminderCount = 3
+            leadMinutes = 20,
+            reminderIntervalMinutes = 5,
+            reminderCount = 3,
+            untilDue = true
         )
 
         val restored = StandaloneAlarm.fromJsonObject(original.toJsonObject())
@@ -36,8 +41,10 @@ class ReminderModelTest {
 
         val restored = StandaloneAlarm.fromJsonObject(obj)
         assertEquals(ReminderType.ALARM, restored.reminderType)
+        assertEquals(0, restored.leadMinutes)
         assertEquals(0, restored.reminderIntervalMinutes)
         assertEquals(1, restored.reminderCount)
+        assertFalse(restored.untilDue)
         assertTrue(restored.isEnabled)
     }
 
@@ -48,11 +55,12 @@ class ReminderModelTest {
             executionDate = "2026-12-08",
             executionHour = 14,
             executionMinute = 45,
-            durationMinutes = 60,
             reminderEnabled = true,
-            reminderType = ReminderType.ALARM,
+            reminderType = ReminderType.NOTIFICATION,
+            leadMinutes = 60,
             reminderIntervalMinutes = 15,
-            reminderCount = 5
+            reminderCount = 5,
+            untilDue = true
         )
 
         val restored = DeadlineReminderConfig.fromJsonObject(config.toJsonObject())
@@ -69,7 +77,52 @@ class ReminderModelTest {
         val restored = DeadlineReminderConfig.fromJsonObject(obj)
         assertFalse(restored.reminderEnabled)
         assertEquals(ReminderType.NOTIFICATION, restored.reminderType)
+        assertEquals(0, restored.leadMinutes)
         assertEquals(0, restored.reminderIntervalMinutes)
         assertEquals(1, restored.reminderCount)
+        assertFalse(restored.untilDue)
+    }
+
+    @Test
+    fun computeSchedulePlanSupportsUntilDueAndFastForward() {
+        val dueMs = 1_000_000_000L
+        // Lead 60m, every 15m -> 5 attempts: -60m, -45m, -30m, -15m, 0m
+        val planFromStart = CalendarAlarmScheduler.computeSchedulePlan(
+            dueTimeMs = dueMs,
+            nowMs = dueMs - 90 * 60_000L,
+            leadMinutes = 60,
+            intervalMinutes = 15,
+            repeatCount = 1,
+            untilDue = true
+        )
+        assertNotNull(planFromStart)
+        assertEquals(dueMs - 60 * 60_000L, planFromStart!!.firstTriggerMs)
+        assertEquals(1, planFromStart.initialAttempt)
+        assertEquals(5, planFromStart.totalAttempts)
+
+        // If now is 20m before due, -60m, -45m, -30m passed -> fast-forwards to -15m (attempt 4)
+        val planMidway = CalendarAlarmScheduler.computeSchedulePlan(
+            dueTimeMs = dueMs,
+            nowMs = dueMs - 20 * 60_000L,
+            leadMinutes = 60,
+            intervalMinutes = 15,
+            repeatCount = 1,
+            untilDue = true
+        )
+        assertNotNull(planMidway)
+        assertEquals(dueMs - 15 * 60_000L, planMidway!!.firstTriggerMs)
+        assertEquals(4, planMidway.initialAttempt)
+        assertEquals(5, planMidway.totalAttempts)
+
+        // Past due -> null
+        val planPast = CalendarAlarmScheduler.computeSchedulePlan(
+            dueTimeMs = dueMs,
+            nowMs = dueMs + 1_000L,
+            leadMinutes = 60,
+            intervalMinutes = 15,
+            repeatCount = 1,
+            untilDue = true
+        )
+        assertNull(planPast)
     }
 }

@@ -7,11 +7,12 @@ data class DeadlineReminderConfig(
     val executionDate: String, // yyyy-MM-dd
     val executionHour: Int = 9,
     val executionMinute: Int = 0,
-    val durationMinutes: Int = 0, // 0 = unspecified
     val reminderEnabled: Boolean = false,
     val reminderType: ReminderType = ReminderType.NOTIFICATION,
+    val leadMinutes: Int = 0,
     val reminderIntervalMinutes: Int = 0,
-    val reminderCount: Int = 1
+    val reminderCount: Int = 1,
+    val untilDue: Boolean = false
 ) {
     fun toJsonObject(): JSONObject {
         val obj = JSONObject()
@@ -19,11 +20,12 @@ data class DeadlineReminderConfig(
         obj.put("executionDate", executionDate)
         obj.put("executionHour", executionHour)
         obj.put("executionMinute", executionMinute)
-        obj.put("durationMinutes", durationMinutes)
         obj.put("reminderEnabled", reminderEnabled)
         obj.put("reminderType", reminderType.name)
+        obj.put("leadMinutes", leadMinutes)
         obj.put("reminderIntervalMinutes", reminderIntervalMinutes)
         obj.put("reminderCount", reminderCount)
+        obj.put("untilDue", untilDue)
         return obj
     }
 
@@ -36,11 +38,12 @@ data class DeadlineReminderConfig(
                 executionDate = obj.optString("executionDate", ""),
                 executionHour = obj.optInt("executionHour", 9).coerceIn(0, 23),
                 executionMinute = obj.optInt("executionMinute", 0).coerceIn(0, 59),
-                durationMinutes = obj.optInt("durationMinutes", 0).coerceAtLeast(0),
                 reminderEnabled = obj.optBoolean("reminderEnabled", false),
                 reminderType = ReminderType.fromString(obj.optString("reminderType", "NOTIFICATION")),
+                leadMinutes = obj.optInt("leadMinutes", 0).coerceAtLeast(0),
                 reminderIntervalMinutes = obj.optInt("reminderIntervalMinutes", 0).coerceAtLeast(0),
-                reminderCount = obj.optInt("reminderCount", 1).coerceAtLeast(1)
+                reminderCount = obj.optInt("reminderCount", 1).coerceAtLeast(1),
+                untilDue = obj.optBoolean("untilDue", false)
             )
         }
     }

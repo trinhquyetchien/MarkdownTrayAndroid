@@ -618,13 +618,16 @@ private fun StandaloneAlarmItemCard(
                     }
 
                     val typeLabel = if (alarm.reminderType == ReminderType.NOTIFICATION) "Thông báo" else "Báo thức"
-                    val freqLabel = if (alarm.reminderIntervalMinutes > 0 && alarm.reminderCount > 1) {
-                        "$typeLabel · ${alarm.reminderCount} lần / ${alarm.reminderIntervalMinutes}p"
-                    } else {
-                        typeLabel
+                    val leadLabel = if (alarm.leadMinutes > 0) " · Trước ${alarm.leadMinutes}p" else ""
+                    val freqLabel = when {
+                        alarm.untilDue && alarm.leadMinutes > 0 && alarm.reminderIntervalMinutes > 0 ->
+                            " · Đến giờ (mỗi ${alarm.reminderIntervalMinutes}p)"
+                        alarm.reminderIntervalMinutes > 0 && alarm.reminderCount > 1 ->
+                            " · ${alarm.reminderCount} lần / ${alarm.reminderIntervalMinutes}p"
+                        else -> ""
                     }
                     Text(
-                        text = "$repeatDisplay · $freqLabel",
+                        text = "$repeatDisplay · $typeLabel$leadLabel$freqLabel",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -829,8 +832,10 @@ private fun StandaloneAlarmDialog(
         }
     }
     var reminderType by remember { mutableStateOf(existingAlarm?.reminderType ?: ReminderType.ALARM) }
+    var leadMinutes by remember { mutableIntStateOf(existingAlarm?.leadMinutes ?: 0) }
     var reminderIntervalMinutes by remember { mutableIntStateOf(existingAlarm?.reminderIntervalMinutes ?: 0) }
     var reminderCount by remember { mutableIntStateOf(existingAlarm?.reminderCount ?: 1) }
+    var untilDue by remember { mutableStateOf(existingAlarm?.untilDue ?: false) }
 
     val daysOfWeek = listOf(
         Pair(1, "T2"),
@@ -969,10 +974,15 @@ private fun StandaloneAlarmDialog(
         ReminderSettingsSection(
             reminderType = reminderType,
             onReminderTypeChange = { reminderType = it },
+            leadMinutes = leadMinutes,
+            onLeadMinutesChange = { leadMinutes = it },
             intervalMinutes = reminderIntervalMinutes,
             onIntervalChange = { reminderIntervalMinutes = it },
             repeatCount = reminderCount,
-            onRepeatCountChange = { reminderCount = it }
+            onRepeatCountChange = { reminderCount = it },
+            untilDue = untilDue,
+            onUntilDueChange = { untilDue = it },
+            untilDueLabel = "Nhắc cho tới giờ báo thức"
         )
 
         Spacer(modifier = Modifier.height(TraySpace.xl))
@@ -1006,8 +1016,10 @@ private fun StandaloneAlarmDialog(
                         repeatDays = repeatDays.toList(),
                         isEnabled = existingAlarm?.isEnabled ?: true,
                         reminderType = reminderType,
+                        leadMinutes = leadMinutes,
                         reminderIntervalMinutes = reminderIntervalMinutes,
-                        reminderCount = if (reminderIntervalMinutes > 0) reminderCount.coerceAtLeast(2) else 1
+                        reminderCount = if (reminderIntervalMinutes > 0) reminderCount.coerceAtLeast(1) else 1,
+                        untilDue = untilDue && leadMinutes > 0 && reminderIntervalMinutes > 0
                     )
                     onSave(alarm)
                 },

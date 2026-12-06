@@ -185,6 +185,43 @@ object CalendarAlarmScheduler {
         return null
     }
 
+    data class ReminderSchedulePlan(
+        val firstTriggerMs: Long,
+        val initialAttempt: Int,
+        val totalAttempts: Int
+    )
+
+    fun computeSchedulePlan(
+        dueTimeMs: Long,
+        nowMs: Long,
+        leadMinutes: Int,
+        intervalMinutes: Int,
+        repeatCount: Int,
+        untilDue: Boolean
+    ): ReminderSchedulePlan? {
+        val safeLead = leadMinutes.coerceAtLeast(0)
+        val safeInterval = intervalMinutes.coerceAtLeast(0)
+        val totalAttempts = when {
+            untilDue && safeLead > 0 && safeInterval > 0 -> (safeLead / safeInterval) + 1
+            safeInterval > 0 -> repeatCount.coerceAtLeast(1)
+            else -> 1
+        }
+        var triggerMs = dueTimeMs - safeLead * 60_000L
+        var attempt = 1
+        if (safeInterval > 0 && totalAttempts > 1) {
+            val stepMs = safeInterval * 60_000L
+            while (triggerMs <= nowMs && attempt < totalAttempts) {
+                triggerMs += stepMs
+                attempt++
+            }
+        }
+        return if (triggerMs > nowMs) {
+            ReminderSchedulePlan(triggerMs, attempt, totalAttempts)
+        } else {
+            null
+        }
+    }
+
     private fun scheduleStandaloneAlarms(context: Context, alarmManager: AlarmManager, storageManager: StorageManager) {
         val standaloneAlarms = storageManager.loadStandaloneAlarms()
         val now = Calendar.getInstance()
@@ -195,28 +232,35 @@ object CalendarAlarmScheduler {
 
             // Determine next trigger time
             val nextCal = getNextAlarmCalendar(alarm, now)
-            val targetMs = nextCal.timeInMillis
-            if (targetMs > nowMs) {
-                val title = if (alarm.title.isNotBlank()) alarm.title else "Báo thức"
-                val requestCode = requestCodeForStandalone(alarm.id)
-                val timeStr = String.format(Locale.getDefault(), "%02d:%02d", alarm.hour, alarm.minute)
-                val note = if (alarm.note.isNotBlank()) "$timeStr · ${alarm.note}" else timeStr
+            val plan = computeSchedulePlan(
+                dueTimeMs = nextCal.timeInMillis,
+                nowMs = nowMs,
+                leadMinutes = alarm.leadMinutes,
+                intervalMinutes = alarm.reminderIntervalMinutes,
+                repeatCount = alarm.reminderCount,
+                untilDue = alarm.untilDue
+            ) ?: continue
 
-                setAlarm(
-                    context,
-                    alarmManager,
-                    targetMs,
-                    requestCode,
-                    title,
-                    note,
-                    standaloneId = alarm.id,
-                    standaloneRepeating = alarm.repeatDays.isNotEmpty(),
-                    reminderType = alarm.reminderType,
-                    intervalMinutes = alarm.reminderIntervalMinutes,
-                    repeatCount = alarm.reminderCount,
-                    attempt = 1
-                )
-            }
+            val title = if (alarm.title.isNotBlank()) alarm.title else "Báo thức"
+            val requestCode = requestCodeForStandalone(alarm.id)
+            val timeStr = String.format(Locale.getDefault(), "%02d:%02d", alarm.hour, alarm.minute)
+            val leadStr = if (alarm.leadMinutes > 0) " (Nhắc trước ${alarm.leadMinutes}p)" else ""
+            val note = if (alarm.note.isNotBlank()) "$timeStr$leadStr · ${alarm.note}" else "$timeStr$leadStr"
+
+            setAlarm(
+                context,
+                alarmManager,
+                plan.firstTriggerMs,
+                requestCode,
+                title,
+                note,
+                standaloneId = alarm.id,
+                standaloneRepeating = alarm.repeatDays.isNotEmpty(),
+                reminderType = alarm.reminderType,
+                intervalMinutes = alarm.reminderIntervalMinutes,
+                repeatCount = plan.totalAttempts,
+                attempt = plan.initialAttempt
+            )
         }
     }
 
@@ -255,29 +299,34 @@ object CalendarAlarmScheduler {
                 set(Calendar.MILLISECOND, 0)
             }
 
-            if (targetCal.timeInMillis > nowMs) {
-                val durationLabel = if (cfg.durationMinutes > 0) " (${cfg.durationMinutes}p)" else ""
-                val timeLabel = String.format(
-                    Locale.getDefault(),
-                    "%02d:%02d %s%s",
-                    cfg.executionHour,
-                    cfg.executionMinute,
-                    cfg.executionDate,
-                    durationLabel
-                )
-                setAlarm(
-                    context,
-                    alarmManager,
-                    targetCal.timeInMillis,
-                    requestCodeForDeadline(cfg.taskKey),
-                    "[Deadline] ${cfg.taskKey}",
-                    "Thời gian thực hiện: $timeLabel",
-                    reminderType = cfg.reminderType,
-                    intervalMinutes = cfg.reminderIntervalMinutes,
-                    repeatCount = cfg.reminderCount,
-                    attempt = 1
-                )
-            }
+            val plan = computeSchedulePlan(
+                dueTimeMs = targetCal.timeInMillis,
+                nowMs = nowMs,
+                leadMinutes = cfg.leadMinutes,
+                intervalMinutes = cfg.reminderIntervalMinutes,
+                repeatCount = cfg.reminderCount,
+                untilDue = cfg.untilDue
+            ) ?: continue
+
+            val timeLabel = String.format(
+                Locale.getDefault(),
+                "%02d:%02d %s",
+                cfg.executionHour,
+                cfg.executionMinute,
+                cfg.executionDate
+            )
+            setAlarm(
+                context,
+                alarmManager,
+                plan.firstTriggerMs,
+                requestCodeForDeadline(cfg.taskKey),
+                "[Deadline] ${cfg.taskKey}",
+                "Hạn: $timeLabel",
+                reminderType = cfg.reminderType,
+                intervalMinutes = cfg.reminderIntervalMinutes,
+                repeatCount = plan.totalAttempts,
+                attempt = plan.initialAttempt
+            )
         }
     }
 

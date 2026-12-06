@@ -149,16 +149,18 @@ fun DeadlineScreen(
                         cfg.executionDate
                     }
                     val timePart = String.format(Locale.US, "%02d:%02d", cfg.executionHour, cfg.executionMinute)
-                    val durPart = if (cfg.durationMinutes > 0) " (${cfg.durationMinutes}p)" else ""
-                    add("Thực hiện: $shortDate $timePart$durPart")
+                    add("Thực hiện: $shortDate $timePart")
                     if (cfg.reminderEnabled) {
                         val typeLabel = if (cfg.reminderType == ReminderType.ALARM) "Báo thức" else "Thông báo"
-                        val freqLabel = if (cfg.reminderIntervalMinutes > 0 && cfg.reminderCount > 1) {
-                            "$typeLabel · ${cfg.reminderCount} lần / ${cfg.reminderIntervalMinutes}p"
-                        } else {
-                            typeLabel
+                        val leadLabel = if (cfg.leadMinutes > 0) " · Trước ${cfg.leadMinutes}p" else ""
+                        val freqLabel = when {
+                            cfg.untilDue && cfg.leadMinutes > 0 && cfg.reminderIntervalMinutes > 0 ->
+                                " · Đến hạn (mỗi ${cfg.reminderIntervalMinutes}p)"
+                            cfg.reminderIntervalMinutes > 0 && cfg.reminderCount > 1 ->
+                                " · ${cfg.reminderCount} lần / ${cfg.reminderIntervalMinutes}p"
+                            else -> ""
                         }
-                        add(freqLabel)
+                        add("$typeLabel$leadLabel$freqLabel")
                     }
                 }
             },
@@ -213,11 +215,12 @@ private fun DeadlineDetailDialog(
     var executionDate by remember { mutableStateOf(existingConfig?.executionDate ?: todayYmd) }
     var executionHour by remember { mutableIntStateOf(existingConfig?.executionHour ?: 9) }
     var executionMinute by remember { mutableIntStateOf(existingConfig?.executionMinute ?: 0) }
-    var durationMinutes by remember { mutableIntStateOf(existingConfig?.durationMinutes ?: 30) }
     var reminderEnabled by remember { mutableStateOf(existingConfig?.reminderEnabled ?: true) }
     var reminderType by remember { mutableStateOf(existingConfig?.reminderType ?: ReminderType.NOTIFICATION) }
+    var leadMinutes by remember { mutableIntStateOf(existingConfig?.leadMinutes ?: 0) }
     var reminderIntervalMinutes by remember { mutableIntStateOf(existingConfig?.reminderIntervalMinutes ?: 0) }
     var reminderCount by remember { mutableIntStateOf(existingConfig?.reminderCount ?: 1) }
+    var untilDue by remember { mutableStateOf(existingConfig?.untilDue ?: false) }
 
     TrayDialog(onDismiss = onDismiss) {
         Row(
@@ -314,30 +317,6 @@ private fun DeadlineDetailDialog(
             }
         }
 
-        Spacer(modifier = Modifier.height(TraySpace.md))
-
-        Text(
-            text = "Thời lượng dự kiến:",
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Spacer(modifier = Modifier.height(TraySpace.xs))
-
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(TraySpace.xs),
-            verticalArrangement = Arrangement.spacedBy(TraySpace.xs)
-        ) {
-            listOf(0 to "Không đặt", 15 to "15 phút", 30 to "30 phút", 60 to "1 giờ", 120 to "2 giờ").forEach { (mins, label) ->
-                TrayChoice(
-                    label = label,
-                    selected = durationMinutes == mins,
-                    onClick = { durationMinutes = mins }
-                )
-            }
-        }
-
         Spacer(modifier = Modifier.height(TraySpace.lg))
 
         Surface(
@@ -374,10 +353,15 @@ private fun DeadlineDetailDialog(
             ReminderSettingsSection(
                 reminderType = reminderType,
                 onReminderTypeChange = { reminderType = it },
+                leadMinutes = leadMinutes,
+                onLeadMinutesChange = { leadMinutes = it },
                 intervalMinutes = reminderIntervalMinutes,
                 onIntervalChange = { reminderIntervalMinutes = it },
                 repeatCount = reminderCount,
-                onRepeatCountChange = { reminderCount = it }
+                onRepeatCountChange = { reminderCount = it },
+                untilDue = untilDue,
+                onUntilDueChange = { untilDue = it },
+                untilDueLabel = "Nhắc cho tới khi tới hạn"
             )
         }
 
@@ -405,11 +389,12 @@ private fun DeadlineDetailDialog(
                             executionDate = executionDate,
                             executionHour = executionHour,
                             executionMinute = executionMinute,
-                            durationMinutes = durationMinutes,
                             reminderEnabled = reminderEnabled,
                             reminderType = reminderType,
+                            leadMinutes = leadMinutes,
                             reminderIntervalMinutes = reminderIntervalMinutes,
-                            reminderCount = if (reminderIntervalMinutes > 0) reminderCount.coerceAtLeast(2) else 1
+                            reminderCount = if (reminderIntervalMinutes > 0) reminderCount.coerceAtLeast(1) else 1,
+                            untilDue = untilDue && leadMinutes > 0 && reminderIntervalMinutes > 0
                         )
                     )
                 },
