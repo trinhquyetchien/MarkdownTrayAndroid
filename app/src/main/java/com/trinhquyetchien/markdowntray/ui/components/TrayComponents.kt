@@ -138,11 +138,11 @@ fun ReminderSettingsSection(
     )
     val countPresets = listOf(1, 2, 3, 5, 10)
 
-    var showCustomAlarm by remember(leadMinutes) {
+    var showCustomAlarm by remember {
         mutableStateOf(leadMinutes !in alarmPresets.map { it.first })
     }
     var customAlarmUnit by remember { mutableStateOf("phút") } // "phút", "giờ", "ngày"
-    var customAlarmText by remember(leadMinutes) {
+    var customAlarmText by remember {
         mutableStateOf(
             when {
                 leadMinutes <= 0 -> ""
@@ -154,8 +154,8 @@ fun ReminderSettingsSection(
     }
     var alarmExceedsDeadline by remember { mutableStateOf(false) }
 
-    var showCustomCount by remember(repeatCount) { mutableStateOf(repeatCount !in countPresets) }
-    var customCountText by remember(repeatCount) { mutableStateOf(repeatCount.coerceAtLeast(1).toString()) }
+    var showCustomCount by remember { mutableStateOf(repeatCount !in countPresets) }
+    var customCountText by remember { mutableStateOf(repeatCount.coerceAtLeast(1).toString()) }
 
     fun applyNotificationAutoSchedule(count: Int) {
         val safeCount = count.coerceAtLeast(1)
@@ -227,19 +227,22 @@ fun ReminderSettingsSection(
                     verticalArrangement = Arrangement.spacedBy(TraySpace.xs)
                 ) {
                     alarmPresets.forEach { (mins, label) ->
-                        val disabled = maxLeadMinutes != null && mins > maxLeadMinutes
+                        val exceeds = maxLeadMinutes != null && maxLeadMinutes > 0 && mins > maxLeadMinutes
                         TrayChoice(
                             label = label,
                             selected = !showCustomAlarm && leadMinutes == mins,
                             onClick = {
-                                if (!disabled) {
-                                    showCustomAlarm = false
+                                showCustomAlarm = false
+                                if (exceeds && maxLeadMinutes != null) {
+                                    alarmExceedsDeadline = true
+                                    onLeadMinutesChange(maxLeadMinutes)
+                                } else {
                                     alarmExceedsDeadline = false
                                     onLeadMinutesChange(mins)
-                                    onIntervalChange(0)
-                                    onRepeatCountChange(1)
-                                    onUntilDueChange(false)
                                 }
+                                onIntervalChange(0)
+                                onRepeatCountChange(1)
+                                onUntilDueChange(false)
                             }
                         )
                     }
@@ -299,7 +302,7 @@ fun ReminderSettingsSection(
                                 else -> 1
                             }
                             val total = num * multiplier
-                            if (maxLeadMinutes != null && total > maxLeadMinutes) {
+                            if (maxLeadMinutes != null && maxLeadMinutes > 0 && total > maxLeadMinutes) {
                                 alarmExceedsDeadline = true
                                 onLeadMinutesChange(maxLeadMinutes)
                             } else {
@@ -313,13 +316,14 @@ fun ReminderSettingsSection(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    if (alarmExceedsDeadline && maxLeadMinutes != null) {
-                        Text(
-                            text = "Không được vượt quá thời gian deadline (tối đa ${formatDurationVi(maxLeadMinutes)}).",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
+                }
+
+                if (alarmExceedsDeadline && maxLeadMinutes != null) {
+                    Text(
+                        text = "Không được vượt quá thời gian deadline (tối đa ${formatDurationVi(maxLeadMinutes)}).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
             }
         } else {

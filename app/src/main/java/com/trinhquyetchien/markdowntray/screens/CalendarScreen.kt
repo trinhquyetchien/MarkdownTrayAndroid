@@ -488,7 +488,7 @@ private fun TopTimeNavBar(
         Row(Modifier.fillMaxWidth().padding(vertical = TraySpace.md), horizontalArrangement = Arrangement.spacedBy(TraySpace.sm)) {
             TrayChoice("Danh sách", viewMode == CalendarViewMode.DAY,
                 { onViewModeChange(CalendarViewMode.DAY) }, Modifier.weight(1f))
-            TrayChoice("Dòng thời gian", viewMode == CalendarViewMode.TIMELINE,
+            TrayChoice("1 ngày", viewMode == CalendarViewMode.TIMELINE,
                 { onViewModeChange(CalendarViewMode.TIMELINE) }, Modifier.weight(1f))
             TrayChoice("3 ngày", viewMode == CalendarViewMode.THREE_DAY,
                 { onViewModeChange(CalendarViewMode.THREE_DAY) }, Modifier.weight(1f))
@@ -1451,6 +1451,11 @@ private fun ThreeDayTimelineView(
                             val endMins = (occ.endHour * 60 + occ.endMinute).coerceAtLeast(startMins + 30)
                             val topDp = (startMins / 60f) * hourHeight.value
                             val heightDp = ((endMins - startMins) / 60f * hourHeight.value).coerceAtLeast(24f)
+                            val evColor = try {
+                                Color(android.graphics.Color.parseColor(occ.event.color))
+                            } catch (_: Exception) {
+                                MaterialTheme.colorScheme.primary
+                            }
 
                             Surface(
                                 modifier = Modifier
@@ -1458,20 +1463,29 @@ private fun ThreeDayTimelineView(
                                     .offset(y = topDp.dp)
                                     .fillMaxWidth()
                                     .height(heightDp.dp)
+                                    .border(1.dp, evColor.copy(alpha = 0.5f), MaterialTheme.shapes.small)
                                     .clickable { onOccurrenceClick(occ) },
                                 shape = MaterialTheme.shapes.small,
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f),
-                                tonalElevation = 2.dp
+                                color = evColor.copy(alpha = 0.16f).compositeOver(MaterialTheme.colorScheme.surface),
+                                tonalElevation = 0.dp
                             ) {
-                                Column(modifier = Modifier.padding(4.dp)) {
-                                    Text(
-                                        text = occ.event.title,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
+                                Row(modifier = Modifier.fillMaxSize()) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(3.dp)
+                                            .height(heightDp.dp)
+                                            .background(evColor)
                                     )
+                                    Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)) {
+                                        Text(
+                                            text = occ.event.title,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
                         }
