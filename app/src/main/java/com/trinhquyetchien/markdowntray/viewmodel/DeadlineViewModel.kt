@@ -1,6 +1,9 @@
 package com.trinhquyetchien.markdowntray.viewmodel
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
+import com.trinhquyetchien.markdowntray.alarm.CalendarAlarmScheduler
+import com.trinhquyetchien.markdowntray.data.DeadlineReminderConfig
 import com.trinhquyetchien.markdowntray.data.DirectoryObserver
 import com.trinhquyetchien.markdowntray.data.StorageManager
 import com.trinhquyetchien.markdowntray.data.SyncStatusInfo
@@ -12,7 +15,8 @@ import kotlinx.coroutines.flow.asStateFlow
 data class DeadlineUiState(
     val rawContent: String = "",
     val syncInfo: SyncStatusInfo? = null,
-    val deadlineAlias: String = "Deadline"
+    val deadlineAlias: String = "Deadline",
+    val deadlineReminders: Map<String, DeadlineReminderConfig> = emptyMap()
 )
 
 class DeadlineViewModel(
@@ -51,12 +55,36 @@ class DeadlineViewModel(
 
         val content = if (currentFile.exists()) storageManager.readText(currentFile) else ""
         val sync = storageManager.getFileSyncInfo(currentFile)
+        val reminders = storageManager.loadDeadlineReminders().associateBy { it.taskKey }
 
         _uiState.value = _uiState.value.copy(
             rawContent = content,
             syncInfo = sync,
-            deadlineAlias = storageManager.deadlineAlias
+            deadlineAlias = storageManager.deadlineAlias,
+            deadlineReminders = reminders
         )
+    }
+
+    fun saveDeadlineConfig(context: Context, config: DeadlineReminderConfig): Boolean {
+        val success = storageManager.upsertDeadlineReminder(config)
+        if (success) {
+            CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
+            loadContent()
+        }
+        return success
+    }
+
+    fun removeDeadlineConfig(context: Context, taskKey: String): Boolean {
+        val success = storageManager.removeDeadlineReminder(taskKey)
+        if (success) {
+            CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
+            loadContent()
+        }
+        return success
+    }
+
+    fun rescheduleAlarms(context: Context) {
+        CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
     }
 
     fun toggleTask(lineIndex: Int, isChecked: Boolean): Boolean {

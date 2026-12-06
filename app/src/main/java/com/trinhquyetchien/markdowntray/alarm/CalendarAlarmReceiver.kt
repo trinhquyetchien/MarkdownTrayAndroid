@@ -7,6 +7,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
+import com.trinhquyetchien.markdowntray.data.ReminderType
 import com.trinhquyetchien.markdowntray.data.StorageManager
 import com.trinhquyetchien.markdowntray.MainActivity
 import com.trinhquyetchien.markdowntray.R
@@ -29,6 +30,7 @@ class CalendarAlarmReceiver : BroadcastReceiver() {
             AlarmSoundService.stop(context)
             val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             notificationManager.cancel(notificationId)
+            CalendarAlarmScheduler.cancelAlarm(context, notificationId)
             return
         }
 
@@ -53,21 +55,50 @@ class CalendarAlarmReceiver : BroadcastReceiver() {
             return
         }
 
-        // Trigger Alarm: Start Alarm sound & vibration service
-        AlarmSoundService.start(context)
+        val reminderType = ReminderType.fromString(intent.getStringExtra(EXTRA_REMINDER_TYPE))
+        val intervalMinutes = intent.getIntExtra(EXTRA_INTERVAL_MINUTES, 0)
+        val repeatCount = intent.getIntExtra(EXTRA_REPEAT_COUNT, 1).coerceAtLeast(1)
+        val attempt = intent.getIntExtra(EXTRA_ATTEMPT, 1).coerceAtLeast(1)
+
+        if (reminderType == ReminderType.ALARM) {
+            // Trigger Alarm: Start Alarm sound & vibration service
+            AlarmSoundService.start(context)
+        }
 
         val storageManager = StorageManager(context)
         val standaloneId = intent.getStringExtra(EXTRA_STANDALONE_ID)
         val standaloneRepeating = intent.getBooleanExtra(EXTRA_STANDALONE_REPEATING, false)
-        if (standaloneId != null && !standaloneRepeating) {
-            // One-off alarms are disabled after they ring so reopening the app
-            // does not unexpectedly schedule them again for tomorrow.
+        if (standaloneId != null && !standaloneRepeating && attempt >= repeatCount) {
+            // One-off alarms are disabled after their final attempt rings so reopening
+            // the app does not unexpectedly schedule them again for tomorrow.
             storageManager.setStandaloneAlarmEnabled(standaloneId, false)
         }
         // Queue the next occurrence for repeating calendar/standalone alarms.
         CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
 
-        // Make sure the notification channel is ready
+        // Queue follow-up reminder if more attempts remain
+        if (attempt < repeatCount && intervalMinutes > 0) {
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
+            if (alarmManager != null) {
+                val nextTriggerMs = System.currentTimeMillis() + intervalMinutes * 60_000L
+                CalendarAlarmScheduler.setAlarm(
+                    context = context,
+                    alarmManager = alarmManager,
+                    triggerAtMs = nextTriggerMs,
+                    requestCode = notificationId,
+                    title = title,
+                    note = note,
+                    standaloneId = standaloneId,
+                    standaloneRepeating = standaloneRepeating,
+                    reminderType = reminderType,
+                    intervalMinutes = intervalMinutes,
+                    repeatCount = repeatCount,
+                    attempt = attempt + 1
+                )
+            }
+        }
+
+        // Make sure the notification channels are ready
         CalendarAlarmScheduler.createNotificationChannel(context)
 
         // Intent to open app when clicking notification
@@ -80,6 +111,24 @@ class CalendarAlarmReceiver : BroadcastReceiver() {
             openAppIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+
+        val attemptSuffix = if (repeatCount > 1) " (Lần $attempt/$repeatCount)" else ""
+        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+        if (reminderType == ReminderType.NOTIFICATION) {
+            val notification = NotificationCompat.Builder(context, CalendarAlarmScheduler.NOTIFICATION_CHANNEL_ID)
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle("🔔 $title$attemptSuffix")
+                .setContentText(note.ifEmpty { "Nhắc nhở công việc!" })
+                .setStyle(NotificationCompat.BigTextStyle().bigText(note.ifEmpty { "Nhắc nhở công việc!" }))
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setAutoCancel(true)
+                .setContentIntent(fullScreenPendingIntent)
+                .build()
+            notificationManager.notify(notificationId, notification)
+            return
+        }
 
         // Intent for Dismiss button
         val dismissIntent = Intent(context, CalendarAlarmReceiver::class.java).apply {
@@ -109,7 +158,7 @@ class CalendarAlarmReceiver : BroadcastReceiver() {
 
         val notification = NotificationCompat.Builder(context, CalendarAlarmScheduler.CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("⏰ $title")
+            .setContentTitle("⏰ $title$attemptSuffix")
             .setContentText(note.ifEmpty { "Đến giờ hẹn báo thức!" })
             .setStyle(NotificationCompat.BigTextStyle().bigText(note.ifEmpty { "Đến giờ hẹn báo thức!" }))
             .setPriority(NotificationCompat.PRIORITY_MAX)
@@ -122,7 +171,6 @@ class CalendarAlarmReceiver : BroadcastReceiver() {
             .addAction(0, "BÁO LẠI (5p)", snoozePendingIntent)
             .build()
 
-        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         notificationManager.notify(notificationId, notification)
     }
 
@@ -134,5 +182,9 @@ class CalendarAlarmReceiver : BroadcastReceiver() {
         const val EXTRA_ID = "extra_id"
         const val EXTRA_STANDALONE_ID = "extra_standalone_id"
         const val EXTRA_STANDALONE_REPEATING = "extra_standalone_repeating"
+        const val EXTRA_REMINDER_TYPE = "extra_reminder_type"
+        const val EXTRA_INTERVAL_MINUTES = "extra_interval_minutes"
+        const val EXTRA_REPEAT_COUNT = "extra_repeat_count"
+        const val EXTRA_ATTEMPT = "extra_attempt"
     }
 }

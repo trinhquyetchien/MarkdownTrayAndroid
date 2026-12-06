@@ -4,13 +4,26 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
+enum class ReminderType {
+    ALARM,
+    NOTIFICATION;
+
+    companion object {
+        fun fromString(value: String?): ReminderType =
+            entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: ALARM
+    }
+}
+
 data class StandaloneAlarm(
     val id: String = UUID.randomUUID().toString(),
     val title: String = "",
     val hour: Int = 8,
     val minute: Int = 0,
     val repeatDays: List<Int> = emptyList(), // 0=Sun, 1=Mon, ..., 6=Sat (matching JS weekday)
-    val isEnabled: Boolean = true
+    val isEnabled: Boolean = true,
+    val reminderType: ReminderType = ReminderType.ALARM,
+    val reminderIntervalMinutes: Int = 0,
+    val reminderCount: Int = 1
 ) {
     fun toJsonObject(): JSONObject {
         val obj = JSONObject()
@@ -22,6 +35,9 @@ data class StandaloneAlarm(
         repeatDays.forEach { arr.put(it) }
         obj.put("repeatDays", arr)
         obj.put("isEnabled", isEnabled)
+        obj.put("reminderType", reminderType.name)
+        obj.put("reminderIntervalMinutes", reminderIntervalMinutes)
+        obj.put("reminderCount", reminderCount)
         return obj
     }
 
@@ -40,7 +56,10 @@ data class StandaloneAlarm(
                 hour = obj.optInt("hour", 8),
                 minute = obj.optInt("minute", 0),
                 repeatDays = repeatDays,
-                isEnabled = obj.optBoolean("isEnabled", true)
+                isEnabled = obj.optBoolean("isEnabled", true),
+                reminderType = ReminderType.fromString(obj.optString("reminderType", "ALARM")),
+                reminderIntervalMinutes = obj.optInt("reminderIntervalMinutes", 0).coerceAtLeast(0),
+                reminderCount = obj.optInt("reminderCount", 1).coerceAtLeast(1)
             )
         }
     }

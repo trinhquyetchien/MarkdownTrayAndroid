@@ -240,6 +240,57 @@ class StorageManager(private val context: Context) {
         return if (updated.any { it.id == id }) saveStandaloneAlarms(updated) else false
     }
 
+    fun getDeadlineRemindersFile(): File {
+        return File(context.filesDir, "deadline_reminders.json")
+    }
+
+    fun loadDeadlineReminders(): List<DeadlineReminderConfig> {
+        val file = getDeadlineRemindersFile()
+        if (!file.exists()) return emptyList()
+        return try {
+            val content = file.readText(Charsets.UTF_8).trim()
+            if (content.isEmpty()) return emptyList()
+            val array = org.json.JSONArray(content)
+            val list = mutableListOf<DeadlineReminderConfig>()
+            for (i in 0 until array.length()) {
+                val obj = array.optJSONObject(i) ?: continue
+                val cfg = DeadlineReminderConfig.fromJsonObject(obj)
+                if (cfg.taskKey.isNotEmpty()) {
+                    list.add(cfg)
+                }
+            }
+            list
+        } catch (e: Exception) {
+            e.printStackTrace()
+            emptyList()
+        }
+    }
+
+    fun saveDeadlineReminders(configs: List<DeadlineReminderConfig>): Boolean {
+        val file = getDeadlineRemindersFile()
+        return try {
+            val array = org.json.JSONArray()
+            for (cfg in configs) {
+                array.put(cfg.toJsonObject())
+            }
+            writeText(file, array.toString(2))
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
+    }
+
+    fun upsertDeadlineReminder(config: DeadlineReminderConfig): Boolean {
+        val existing = loadDeadlineReminders().filterNot { it.taskKey == config.taskKey }
+        return saveDeadlineReminders(existing + config)
+    }
+
+    fun removeDeadlineReminder(taskKey: String): Boolean {
+        val existing = loadDeadlineReminders()
+        val updated = existing.filterNot { it.taskKey == taskKey }
+        return if (updated.size != existing.size) saveDeadlineReminders(updated) else true
+    }
+
     fun getNotesRootFolder(): File {
         val dir = File(notesRootDir)
         if (!dir.exists()) {

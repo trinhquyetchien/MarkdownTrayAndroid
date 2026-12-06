@@ -9,6 +9,10 @@ import android.content.Intent
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.os.Build
+import com.trinhquyetchien.markdowntray.data.DeadlineReminderConfig
+import com.trinhquyetchien.markdowntray.data.MarkdownNode
+import com.trinhquyetchien.markdowntray.data.MarkdownParser
+import com.trinhquyetchien.markdowntray.data.ReminderType
 import com.trinhquyetchien.markdowntray.data.StandaloneAlarm
 import com.trinhquyetchien.markdowntray.data.StorageManager
 import java.text.SimpleDateFormat
@@ -18,7 +22,9 @@ import org.json.JSONArray
 
 object CalendarAlarmScheduler {
     const val CHANNEL_ID = "full_alarm_channel"
+    const val NOTIFICATION_CHANNEL_ID = "deadline_notification_channel"
     private const val CHANNEL_NAME = "Chuông Báo thức"
+    private const val NOTIFICATION_CHANNEL_NAME = "Nhắc nhở công việc"
     private const val LOOKAHEAD_DAYS = 366
 
     fun createNotificationChannel(context: Context) {
@@ -31,7 +37,7 @@ object CalendarAlarmScheduler {
             val alarmSoundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
                 ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
 
-            val channel = NotificationChannel(
+            val alarmChannel = NotificationChannel(
                 CHANNEL_ID,
                 CHANNEL_NAME,
                 NotificationManager.IMPORTANCE_HIGH
@@ -43,8 +49,25 @@ object CalendarAlarmScheduler {
                 lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
                 setBypassDnd(true)
             }
+
+            val notifSoundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            val notifAudioAttributes = AudioAttributes.Builder()
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                .build()
+            val notifChannel = NotificationChannel(
+                NOTIFICATION_CHANNEL_ID,
+                NOTIFICATION_CHANNEL_NAME,
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Thông báo nhắc nhở deadline và báo thức"
+                enableVibration(true)
+                setSound(notifSoundUri, notifAudioAttributes)
+            }
+
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            manager.createNotificationChannel(channel)
+            manager.createNotificationChannel(alarmChannel)
+            manager.createNotificationChannel(notifChannel)
         }
     }
 
@@ -57,6 +80,7 @@ object CalendarAlarmScheduler {
         cancelKnownAlarms(context, alarmManager, storageManager)
         scheduleCalendarAlarms(context, alarmManager, storageManager)
         scheduleStandaloneAlarms(context, alarmManager, storageManager)
+        scheduleDeadlineReminders(context, alarmManager, storageManager)
     }
 
     private fun cancelKnownAlarms(
@@ -69,6 +93,9 @@ object CalendarAlarmScheduler {
         }
         storageManager.loadStandaloneAlarms().forEach { alarm ->
             cancelAlarm(context, alarmManager, requestCodeForStandalone(alarm.id))
+        }
+        storageManager.loadDeadlineReminders().forEach { cfg ->
+            cancelAlarm(context, alarmManager, requestCodeForDeadline(cfg.taskKey))
         }
     }
 
@@ -182,7 +209,72 @@ object CalendarAlarmScheduler {
                     title,
                     note,
                     standaloneId = alarm.id,
-                    standaloneRepeating = alarm.repeatDays.isNotEmpty()
+                    standaloneRepeating = alarm.repeatDays.isNotEmpty(),
+                    reminderType = alarm.reminderType,
+                    intervalMinutes = alarm.reminderIntervalMinutes,
+                    repeatCount = alarm.reminderCount,
+                    attempt = 1
+                )
+            }
+        }
+    }
+
+    private fun scheduleDeadlineReminders(context: Context, alarmManager: AlarmManager, storageManager: StorageManager) {
+        val configs = storageManager.loadDeadlineReminders()
+        if (configs.isEmpty()) return
+
+        val deadlineFile = storageManager.getDeadlineFile()
+        val uncheckedTasks = if (deadlineFile.exists()) {
+            MarkdownParser.parse(storageManager.readText(deadlineFile))
+                .filterIsInstance<MarkdownNode.Task>()
+                .filter { !it.isChecked }
+                .map { DeadlineReminderConfig.normalizeKey(it.text) }
+                .toSet()
+        } else {
+            emptySet()
+        }
+
+        val nowMs = System.currentTimeMillis()
+        val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+
+        for (cfg in configs) {
+            if (!cfg.reminderEnabled) continue
+            if (cfg.taskKey !in uncheckedTasks) continue
+            val parsedDate = try {
+                dateFormat.parse(cfg.executionDate)
+            } catch (_: Exception) {
+                null
+            } ?: continue
+
+            val targetCal = Calendar.getInstance().apply {
+                time = parsedDate
+                set(Calendar.HOUR_OF_DAY, cfg.executionHour)
+                set(Calendar.MINUTE, cfg.executionMinute)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+
+            if (targetCal.timeInMillis > nowMs) {
+                val durationLabel = if (cfg.durationMinutes > 0) " (${cfg.durationMinutes}p)" else ""
+                val timeLabel = String.format(
+                    Locale.getDefault(),
+                    "%02d:%02d %s%s",
+                    cfg.executionHour,
+                    cfg.executionMinute,
+                    cfg.executionDate,
+                    durationLabel
+                )
+                setAlarm(
+                    context,
+                    alarmManager,
+                    targetCal.timeInMillis,
+                    requestCodeForDeadline(cfg.taskKey),
+                    "[Deadline] ${cfg.taskKey}",
+                    "Thời gian thực hiện: $timeLabel",
+                    reminderType = cfg.reminderType,
+                    intervalMinutes = cfg.reminderIntervalMinutes,
+                    repeatCount = cfg.reminderCount,
+                    attempt = 1
                 )
             }
         }
@@ -231,7 +323,11 @@ object CalendarAlarmScheduler {
         title: String,
         note: String,
         standaloneId: String? = null,
-        standaloneRepeating: Boolean = false
+        standaloneRepeating: Boolean = false,
+        reminderType: ReminderType = ReminderType.ALARM,
+        intervalMinutes: Int = 0,
+        repeatCount: Int = 1,
+        attempt: Int = 1
     ) {
         val intent = Intent(context, CalendarAlarmReceiver::class.java).apply {
             putExtra(CalendarAlarmReceiver.EXTRA_TITLE, title)
@@ -239,6 +335,10 @@ object CalendarAlarmScheduler {
             putExtra(CalendarAlarmReceiver.EXTRA_ID, requestCode)
             standaloneId?.let { putExtra(CalendarAlarmReceiver.EXTRA_STANDALONE_ID, it) }
             putExtra(CalendarAlarmReceiver.EXTRA_STANDALONE_REPEATING, standaloneRepeating)
+            putExtra(CalendarAlarmReceiver.EXTRA_REMINDER_TYPE, reminderType.name)
+            putExtra(CalendarAlarmReceiver.EXTRA_INTERVAL_MINUTES, intervalMinutes)
+            putExtra(CalendarAlarmReceiver.EXTRA_REPEAT_COUNT, repeatCount)
+            putExtra(CalendarAlarmReceiver.EXTRA_ATTEMPT, attempt)
         }
 
         val pendingIntent = PendingIntent.getBroadcast(
@@ -301,6 +401,8 @@ object CalendarAlarmScheduler {
     private fun requestCodeForCalendar(id: String): Int = (id.hashCode() and 0x7FFFFFFF)
 
     private fun requestCodeForStandalone(id: String): Int = (("standalone_$id").hashCode() and 0x7FFFFFFF)
+
+    private fun requestCodeForDeadline(taskKey: String): Int = (("deadline_$taskKey").hashCode() and 0x7FFFFFFF)
 
     private object CalendarRepositoryIds {
         fun readCalendarIds(file: java.io.File): List<String> {

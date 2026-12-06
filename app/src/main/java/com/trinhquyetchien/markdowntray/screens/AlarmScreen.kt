@@ -87,8 +87,10 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.trinhquyetchien.markdowntray.alarm.CalendarAlarmScheduler
 import com.trinhquyetchien.markdowntray.data.CalendarEvent
+import com.trinhquyetchien.markdowntray.data.ReminderType
 import com.trinhquyetchien.markdowntray.data.StandaloneAlarm
 import com.trinhquyetchien.markdowntray.data.StorageManager
+import com.trinhquyetchien.markdowntray.ui.components.ReminderSettingsSection
 import com.trinhquyetchien.markdowntray.ui.components.TrayDialog
 import com.trinhquyetchien.markdowntray.ui.components.TrayEmptyState
 import com.trinhquyetchien.markdowntray.ui.components.TrayTopBar
@@ -520,8 +522,14 @@ private fun StandaloneAlarmItemCard(
 
                     }
 
+                    val typeLabel = if (alarm.reminderType == ReminderType.NOTIFICATION) "Thông báo" else "Báo thức"
+                    val freqLabel = if (alarm.reminderIntervalMinutes > 0 && alarm.reminderCount > 1) {
+                        "$typeLabel · ${alarm.reminderCount} lần / ${alarm.reminderIntervalMinutes}p"
+                    } else {
+                        typeLabel
+                    }
                     Text(
-                        text = repeatDisplay,
+                        text = "$repeatDisplay · $freqLabel",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -725,6 +733,9 @@ private fun StandaloneAlarmDialog(
         }
     }
     var isEnabled by remember { mutableStateOf(existingAlarm?.isEnabled ?: true) }
+    var reminderType by remember { mutableStateOf(existingAlarm?.reminderType ?: ReminderType.ALARM) }
+    var reminderIntervalMinutes by remember { mutableIntStateOf(existingAlarm?.reminderIntervalMinutes ?: 0) }
+    var reminderCount by remember { mutableIntStateOf(existingAlarm?.reminderCount ?: 1) }
 
     val daysOfWeek = listOf(
         Pair(1, "T2"),
@@ -846,6 +857,17 @@ private fun StandaloneAlarmDialog(
 
         Spacer(modifier = Modifier.height(TraySpace.lg))
 
+        ReminderSettingsSection(
+            reminderType = reminderType,
+            onReminderTypeChange = { reminderType = it },
+            intervalMinutes = reminderIntervalMinutes,
+            onIntervalChange = { reminderIntervalMinutes = it },
+            repeatCount = reminderCount,
+            onRepeatCountChange = { reminderCount = it }
+        )
+
+        Spacer(modifier = Modifier.height(TraySpace.lg))
+
         // Enabled switch
         Surface(
             shape = MaterialTheme.shapes.small,
@@ -904,7 +926,10 @@ private fun StandaloneAlarmDialog(
                         hour = hour,
                         minute = minute,
                         repeatDays = repeatDays.toList(),
-                        isEnabled = isEnabled
+                        isEnabled = isEnabled,
+                        reminderType = reminderType,
+                        reminderIntervalMinutes = reminderIntervalMinutes,
+                        reminderCount = if (reminderIntervalMinutes > 0) reminderCount.coerceAtLeast(2) else 1
                     )
                     onSave(alarm)
                 },

@@ -3,10 +3,11 @@ package com.trinhquyetchien.markdowntray.screens
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -80,9 +81,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -92,6 +95,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.trinhquyetchien.markdowntray.data.CalendarEvent
 import com.trinhquyetchien.markdowntray.data.CalendarOccurrence
@@ -736,11 +740,10 @@ private fun DraggableEventBlock(
     val heightPx = (durationHours * hourHeightPx).coerceAtLeast(36f)
 
     val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
 
-    // TỐI ƯU HIỆU NĂNG: Sử dụng graphicsLayer / fast translationY và IntOffset
-    // Tránh recomposition toàn bộ màn hình khi kéo
-    var dragDeltaY by remember { mutableFloatStateOf(0f) }
-    var isDragging by remember { mutableStateOf(false) }
+    var dragDeltaY by remember(occurrence.event.id, occurrence.occurrenceDate, baseTopPx) { mutableFloatStateOf(0f) }
+    var isDragging by remember(occurrence.event.id, occurrence.occurrenceDate, baseTopPx) { mutableStateOf(false) }
 
     val evColor = try {
         Color(android.graphics.Color.parseColor(occurrence.event.color))
@@ -751,22 +754,71 @@ private fun DraggableEventBlock(
     val baseTopDp = with(density) { baseTopPx.toDp() }
     val heightDp = with(density) { heightPx.toDp() }
 
+    val maxStartMin = (24 * 60 - 1 - durationMin.coerceAtLeast(15)).coerceAtLeast(0)
+    val currentY = (baseTopPx + dragDeltaY).coerceIn(0f, (maxStartMin / 60f) * hourHeightPx)
+    val rawTotalMinutes = (currentY / hourHeightPx * 60f).roundToInt()
+    val snappedMin = (((rawTotalMinutes + 7) / 15) * 15).coerceIn(0, maxStartMin)
+    val snappedStartH = snappedMin / 60
+    val snappedStartM = snappedMin % 60
+    val snappedEndTotalMin = (snappedMin + durationMin).coerceAtMost(24 * 60 - 1)
+    val snappedEndH = snappedEndTotalMin / 60
+    val snappedEndM = snappedEndTotalMin % 60
+    val snappedTopDp = with(density) { ((snappedMin / 60f) * hourHeightPx).toDp() }
+
+    // Ô bóng xanh hiển thị vị trí dự kiến đặt xuống khi đang kéo
+    if (isDragging) {
+        val dropHighlight = Color(0xFF0A84FF)
+        Surface(
+            modifier = Modifier
+                .offset(x = offsetX, y = snappedTopDp)
+                .width(itemWidth)
+                .height(heightDp)
+                .zIndex(5f),
+            color = dropHighlight.copy(alpha = 0.22f),
+            shape = MaterialTheme.shapes.small,
+            border = BorderStroke(2.dp, dropHighlight)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = TraySpace.sm, vertical = TraySpace.xs),
+                contentAlignment = Alignment.TopStart
+            ) {
+                Text(
+                    text = String.format(
+                        Locale.US,
+                        "%02d:%02d - %02d:%02d",
+                        snappedStartH,
+                        snappedStartM,
+                        snappedEndH,
+                        snappedEndM
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = dropHighlight
+                )
+            }
+        }
+    }
+
     Surface(
         modifier = Modifier
             .offset(x = offsetX, y = baseTopDp)
+            .zIndex(if (isDragging) 10f else 1f)
             .graphicsLayer {
                 translationY = dragDeltaY
-                shadowElevation = if (isDragging) TraySpace.sm.toPx() else 0f
-                alpha = if (isDragging) 0.95f else 0.90f
+                shadowElevation = if (isDragging) TraySpace.md.toPx() else 0f
+                alpha = if (isDragging) 0.90f else 0.92f
                 scaleX = if (isDragging) 1.02f else 1.0f
                 scaleY = if (isDragging) 1.02f else 1.0f
             }
             .width(itemWidth)
             .height(heightDp)
             .clip(MaterialTheme.shapes.small)
-            .pointerInput(occurrence.event.id) {
-                detectDragGestures(
+            .pointerInput(occurrence.event.id, occurrence.occurrenceDate, baseTopPx, durationMin, hourHeightPx) {
+                detectDragGesturesAfterLongPress(
                     onDragStart = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         isDragging = true
                     },
                     onDrag = { change, dragAmount ->
@@ -774,15 +826,12 @@ private fun DraggableEventBlock(
                         dragDeltaY += dragAmount.y
                     },
                     onDragEnd = {
-                        val currentY = baseTopPx + dragDeltaY
-                        val newY = currentY.coerceIn(0f, 23.5f * hourHeightPx)
-                        val totalMinutes = (newY / hourHeightPx * 60f).roundToInt()
-                        // Snap chính xác mốc 15 phút
-                        val snappedMin = ((totalMinutes + 7) / 15) * 15
-                        val newStartH = snappedMin / 60
-                        val newStartM = snappedMin % 60
-
-                        val endTotalMin = (snappedMin + durationMin).coerceAtMost(24 * 60 - 1)
+                        val finalY = (baseTopPx + dragDeltaY).coerceIn(0f, (maxStartMin / 60f) * hourHeightPx)
+                        val totalMinutes = (finalY / hourHeightPx * 60f).roundToInt()
+                        val finalSnappedMin = (((totalMinutes + 7) / 15) * 15).coerceIn(0, maxStartMin)
+                        val newStartH = finalSnappedMin / 60
+                        val newStartM = finalSnappedMin % 60
+                        val endTotalMin = (finalSnappedMin + durationMin).coerceAtMost(24 * 60 - 1)
                         val newEndH = endTotalMin / 60
                         val newEndM = endTotalMin % 60
 

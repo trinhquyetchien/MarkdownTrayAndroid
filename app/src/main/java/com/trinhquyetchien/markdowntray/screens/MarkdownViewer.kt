@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -95,6 +96,8 @@ fun MarkdownViewer(
     onRefresh: () -> Unit,
     onDeleteTask: ((lineIndex: Int) -> Unit)? = null,
     onUpdateTaskText: ((lineIndex: Int, newText: String) -> Unit)? = null,
+    taskBadges: ((MarkdownNode.Task) -> List<String>)? = null,
+    onConfigureTaskDetail: ((MarkdownNode.Task) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var newTaskText by remember { mutableStateOf("") }
@@ -164,7 +167,9 @@ fun MarkdownViewer(
                                     onToggleTask(node.lineIndex, isChecked)
                                 },
                                 onDelete = onDeleteTask?.let { { it(node.lineIndex) } },
-                                onUpdateText = onUpdateTaskText?.let { { newText -> it(node.lineIndex, newText) } }
+                                onUpdateText = onUpdateTaskText?.let { { newText -> it(node.lineIndex, newText) } },
+                                badges = taskBadges?.invoke(node).orEmpty(),
+                                onConfigureDetail = onConfigureTaskDetail?.let { { it(node) } }
                             )
                         }
                         is MarkdownNode.Header -> {
@@ -277,7 +282,9 @@ private fun TaskCardItem(
     task: MarkdownNode.Task,
     onCheckedChange: (Boolean) -> Unit,
     onDelete: (() -> Unit)? = null,
-    onUpdateText: ((String) -> Unit)? = null
+    onUpdateText: ((String) -> Unit)? = null,
+    badges: List<String> = emptyList(),
+    onConfigureDetail: (() -> Unit)? = null
 ) {
     var showEditDialog by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -325,6 +332,25 @@ private fun TaskCardItem(
                     else MaterialTheme.colorScheme.onSurface,
                     fontWeight = if (task.isChecked) FontWeight.Normal else FontWeight.Medium
                 )
+                if (badges.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = badges.joinToString("  ·  "),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (task.isChecked) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        else MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+
+            if (onConfigureDetail != null) {
+                IconButton(onClick = onConfigureDetail) {
+                    Icon(
+                        imageVector = Icons.Rounded.Schedule,
+                        contentDescription = "Thời gian & Nhắc nhở",
+                        tint = if (badges.isNotEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
 
             if (onUpdateText != null || onDelete != null) {
