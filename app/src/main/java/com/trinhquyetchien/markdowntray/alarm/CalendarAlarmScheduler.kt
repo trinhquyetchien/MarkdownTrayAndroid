@@ -199,7 +199,8 @@ object CalendarAlarmScheduler {
             if (targetMs > nowMs) {
                 val title = if (alarm.title.isNotBlank()) alarm.title else "Báo thức"
                 val requestCode = requestCodeForStandalone(alarm.id)
-                val note = String.format(Locale.getDefault(), "%02d:%02d", alarm.hour, alarm.minute)
+                val timeStr = String.format(Locale.getDefault(), "%02d:%02d", alarm.hour, alarm.minute)
+                val note = if (alarm.note.isNotBlank()) "$timeStr · ${alarm.note}" else timeStr
 
                 setAlarm(
                     context,

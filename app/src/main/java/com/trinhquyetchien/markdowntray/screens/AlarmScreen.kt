@@ -38,6 +38,8 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.AlarmOff
@@ -87,6 +89,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.trinhquyetchien.markdowntray.alarm.CalendarAlarmScheduler
 import com.trinhquyetchien.markdowntray.data.CalendarEvent
+import com.trinhquyetchien.markdowntray.data.CalendarUtils
 import com.trinhquyetchien.markdowntray.data.ReminderType
 import com.trinhquyetchien.markdowntray.data.StandaloneAlarm
 import com.trinhquyetchien.markdowntray.data.StorageManager
@@ -162,14 +165,36 @@ fun AlarmScreen(
         CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
     }
 
-    // Calendar events with alarms enabled
-    val calendarAlarmEvents = remember(uiState.events) {
-        uiState.events.filter { it.alarmEnabled }
-            .sortedWith(compareBy({ it.start }, { it.title }))
+    var selectedDayOffset by remember { mutableIntStateOf(0) }
+    val selectedDateCal = remember(selectedDayOffset) {
+        Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, selectedDayOffset) }
+    }
+    val selectedDateYmd = remember(selectedDateCal) {
+        CalendarUtils.formatYMD(selectedDateCal.time)
+    }
+    val selectedDateLabel = remember(selectedDayOffset, selectedDateCal) {
+        val dm = SimpleDateFormat("dd/MM", Locale.getDefault()).format(selectedDateCal.time)
+        when (selectedDayOffset) {
+            0 -> "Hôm nay · $dm"
+            1 -> "Ngày mai · $dm"
+            -1 -> "Hôm qua · $dm"
+            else -> {
+                val dow = SimpleDateFormat("EEEE", Locale.forLanguageTag("vi-VN"))
+                    .format(selectedDateCal.time)
+                    .replaceFirstChar { it.uppercase() }
+                "$dow · $dm"
+            }
+        }
     }
 
-    val totalAlarmCount = standaloneAlarms.size + calendarAlarmEvents.size
-    val activeAlarmCount = standaloneAlarms.count { it.isEnabled } + calendarAlarmEvents.size
+    // Calendar events for the selected day with alarms enabled
+    val dayCalendarOccurrences = remember(uiState.events, selectedDateYmd) {
+        CalendarUtils.getOccurrencesForDate(uiState.events, selectedDateYmd)
+            .filter { it.event.alarmEnabled }
+    }
+
+    val totalAlarmCount = standaloneAlarms.size + dayCalendarOccurrences.size
+    val activeAlarmCount = standaloneAlarms.count { it.isEnabled } + dayCalendarOccurrences.size
 
     var editingStandaloneAlarm by remember { mutableStateOf<StandaloneAlarm?>(null) }
     var showNewStandaloneAlarmDialog by remember { mutableStateOf(false) }
@@ -227,7 +252,7 @@ fun AlarmScreen(
             verticalArrangement = Arrangement.spacedBy(TraySpace.md)
         ) {
             item {
-                AlarmSummaryCard(activeAlarmCount, standaloneAlarms.count { it.isEnabled }, calendarAlarmEvents.size)
+                AlarmSummaryCard(activeAlarmCount, standaloneAlarms.count { it.isEnabled }, dayCalendarOccurrences.size)
             }
             if (!exactAlarmAllowed || !notificationsEnabled) {
                 item { AlarmPermissionCard(
@@ -250,70 +275,131 @@ fun AlarmScreen(
                 ) }
             }
 
-            if (standaloneAlarms.isEmpty() && calendarAlarmEvents.isEmpty()) {
+            // 1. Mục Báo thức cố định (luôn hiển thị)
+            item {
+                Text(
+                    text = "Báo thức cố định",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = TraySpace.xs, bottom = 2.dp)
+                )
+            }
+
+            if (standaloneAlarms.isEmpty()) {
                 item {
-                    TrayEmptyState(Icons.Rounded.AlarmOff, "Chưa có báo thức",
-                        "Đặt giờ nhắc riêng hoặc bật báo thức cho một lịch hẹn.",
-                        action = { OutlinedButton(onClick = { showNewStandaloneAlarmDialog = true }) { Text("Thêm báo thức") } })
+                    TrayEmptyState(
+                        Icons.Rounded.AlarmOff,
+                        "Chưa có báo thức cố định",
+                        "Nhấn + để thêm báo thức cố định.",
+                        action = { OutlinedButton(onClick = { showNewStandaloneAlarmDialog = true }) { Text("Thêm báo thức") } }
+                    )
                 }
             } else {
-                    // 1. Mục Báo thức Độc Lập
-                    if (standaloneAlarms.isNotEmpty()) {
-                        item {
-                            Text(
-                                text = "Báo thức cố định",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(top = TraySpace.xs, bottom = 2.dp)
+                items(standaloneAlarms, key = { "standalone_${it.id}" }) { alarm ->
+                    StandaloneAlarmItemCard(
+                        alarm = alarm,
+                        onToggleAlarm = { isChecked ->
+                            val updated = standaloneAlarms.map {
+                                if (it.id == alarm.id) it.copy(isEnabled = isChecked) else it
+                            }
+                            updateStandaloneAlarmsList(updated)
+                            val msg = if (isChecked) "Đã bật báo thức" else "Đã tắt báo thức"
+                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                        },
+                        onClick = { editingStandaloneAlarm = alarm }
+                    )
+                }
+            }
+
+            // 2. Mục Báo thức từ Lịch công việc (hiển thị theo ngày với nút chuyển qua lại)
+            item {
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Báo thức từ Lịch công việc",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = { selectedDayOffset -= 1 },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "Ngày trước",
+                                modifier = Modifier.size(18.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-
-                        items(standaloneAlarms, key = { "standalone_${it.id}" }) { alarm ->
-                            StandaloneAlarmItemCard(
-                                alarm = alarm,
-                                onToggleAlarm = { isChecked ->
-                                    val updated = standaloneAlarms.map {
-                                        if (it.id == alarm.id) it.copy(isEnabled = isChecked) else it
-                                    }
-                                    updateStandaloneAlarmsList(updated)
-                                    val msg = if (isChecked) "Đã bật báo thức" else "Đã tắt báo thức"
-                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                                },
-                                onClick = { editingStandaloneAlarm = alarm }
+                        Surface(
+                            shape = RoundedCornerShape(TraySpace.sm),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier.clickable { selectedDayOffset = 0 }
+                        ) {
+                            Text(
+                                text = selectedDateLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = { selectedDayOffset += 1 },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = "Ngày sau",
+                                modifier = Modifier.size(18.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
+                }
+            }
 
-                    // 2. Mục Báo thức từ Sự kiện Lịch
-                    if (calendarAlarmEvents.isNotEmpty()) {
-                        item {
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = "Báo thức từ Lịch công việc",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(top = TraySpace.xs, bottom = 2.dp)
-                            )
-                        }
-
-                        items(calendarAlarmEvents, key = { "calendar_${it.id}" }) { event ->
-                            CalendarAlarmItemCard(
-                                event = event,
-                                onToggleAlarm = { isEnabled ->
-                                    val updated = event.copy(alarmEnabled = isEnabled)
-                                    val success = viewModel.updateEvent(updated)
-                                    if (success) {
-                                        val msg = if (isEnabled) "Đã bật báo thức lịch" else "Đã tắt báo thức lịch"
-                                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                                        CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
-                                    }
-                                },
-                                onClick = { editingCalendarEvent = event }
-                            )
-                        }
+            if (dayCalendarOccurrences.isEmpty()) {
+                item {
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Không có báo thức lịch nào trong ngày này.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = TraySpace.lg, vertical = 14.dp)
+                        )
                     }
+                }
+            } else {
+                items(
+                    dayCalendarOccurrences,
+                    key = { "calendar_${it.event.id}_${it.occurrenceDate}_${it.startHour}_${it.startMinute}" }
+                ) { occ ->
+                    CalendarAlarmItemCard(
+                        event = occ.event,
+                        onToggleAlarm = { isEnabled ->
+                            val updated = occ.event.copy(alarmEnabled = isEnabled)
+                            val success = viewModel.updateEvent(updated)
+                            if (success) {
+                                val msg = if (isEnabled) "Đã bật báo thức lịch" else "Đã tắt báo thức lịch"
+                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
+                            }
+                        },
+                        onClick = { editingCalendarEvent = occ.event }
+                    )
+                }
             }
         }
     }
@@ -519,7 +605,16 @@ private fun StandaloneAlarmItemCard(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                    }
 
+                    if (alarm.note.isNotBlank()) {
+                        Text(
+                            text = alarm.note,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
 
                     val typeLabel = if (alarm.reminderType == ReminderType.NOTIFICATION) "Thông báo" else "Báo thức"
@@ -725,6 +820,7 @@ private fun StandaloneAlarmDialog(
 ) {
     val context = LocalContext.current
     var title by remember { mutableStateOf(existingAlarm?.title ?: "") }
+    var note by remember { mutableStateOf(existingAlarm?.note ?: "") }
     var hour by remember { mutableIntStateOf(existingAlarm?.hour ?: 7) }
     var minute by remember { mutableIntStateOf(existingAlarm?.minute ?: 0) }
     val repeatDays = remember {
@@ -732,7 +828,6 @@ private fun StandaloneAlarmDialog(
             if (existingAlarm != null) addAll(existingAlarm.repeatDays)
         }
     }
-    var isEnabled by remember { mutableStateOf(existingAlarm?.isEnabled ?: true) }
     var reminderType by remember { mutableStateOf(existingAlarm?.reminderType ?: ReminderType.ALARM) }
     var reminderIntervalMinutes by remember { mutableIntStateOf(existingAlarm?.reminderIntervalMinutes ?: 0) }
     var reminderCount by remember { mutableIntStateOf(existingAlarm?.reminderCount ?: 1) }
@@ -808,10 +903,24 @@ private fun StandaloneAlarmDialog(
         OutlinedTextField(
             value = title,
             onValueChange = { title = it },
-            label = { Text("Tên báo thức / Ghi chú") },
+            label = { Text("Tên báo thức") },
             placeholder = { Text("Ví dụ: Dậy tập thể dục, Uống thuốc...") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
+            shape = MaterialTheme.shapes.small
+        )
+
+        Spacer(modifier = Modifier.height(TraySpace.md))
+
+        // Note Input
+        OutlinedTextField(
+            value = note,
+            onValueChange = { note = it },
+            label = { Text("Ghi chú (tùy chọn)") },
+            placeholder = { Text("Nội dung chi tiết hiển thị khi nhắc...") },
+            modifier = Modifier.fillMaxWidth(),
+            minLines = 2,
+            maxLines = 4,
             shape = MaterialTheme.shapes.small
         )
 
@@ -866,38 +975,6 @@ private fun StandaloneAlarmDialog(
             onRepeatCountChange = { reminderCount = it }
         )
 
-        Spacer(modifier = Modifier.height(TraySpace.lg))
-
-        // Enabled switch
-        Surface(
-            shape = MaterialTheme.shapes.small,
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Bật báo thức",
-                        modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Switch(
-                    checked = isEnabled,
-                    onCheckedChange = { isEnabled = it },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                        checkedTrackColor = MaterialTheme.colorScheme.primary
-                    )
-                )
-            }
-        }
-
         Spacer(modifier = Modifier.height(TraySpace.xl))
 
         // Action buttons
@@ -923,10 +1000,11 @@ private fun StandaloneAlarmDialog(
                     val alarm = StandaloneAlarm(
                         id = existingAlarm?.id ?: java.util.UUID.randomUUID().toString(),
                         title = title.trim(),
+                        note = note.trim(),
                         hour = hour,
                         minute = minute,
                         repeatDays = repeatDays.toList(),
-                        isEnabled = isEnabled,
+                        isEnabled = existingAlarm?.isEnabled ?: true,
                         reminderType = reminderType,
                         reminderIntervalMinutes = reminderIntervalMinutes,
                         reminderCount = if (reminderIntervalMinutes > 0) reminderCount.coerceAtLeast(2) else 1

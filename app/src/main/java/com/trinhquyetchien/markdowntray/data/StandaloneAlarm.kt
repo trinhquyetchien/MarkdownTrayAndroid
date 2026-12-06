@@ -17,6 +17,7 @@ enum class ReminderType {
 data class StandaloneAlarm(
     val id: String = UUID.randomUUID().toString(),
     val title: String = "",
+    val note: String = "",
     val hour: Int = 8,
     val minute: Int = 0,
     val repeatDays: List<Int> = emptyList(), // 0=Sun, 1=Mon, ..., 6=Sat (matching JS weekday)
@@ -29,6 +30,7 @@ data class StandaloneAlarm(
         val obj = JSONObject()
         obj.put("id", id)
         obj.put("title", title)
+        obj.put("note", note)
         obj.put("hour", hour)
         obj.put("minute", minute)
         val arr = JSONArray()
@@ -53,6 +55,7 @@ data class StandaloneAlarm(
             return StandaloneAlarm(
                 id = obj.optString("id", UUID.randomUUID().toString()),
                 title = obj.optString("title", ""),
+                note = obj.optString("note", ""),
                 hour = obj.optInt("hour", 8),
                 minute = obj.optInt("minute", 0),
                 repeatDays = repeatDays,

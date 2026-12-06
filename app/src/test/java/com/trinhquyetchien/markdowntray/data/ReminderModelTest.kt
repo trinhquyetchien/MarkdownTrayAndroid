@@ -12,6 +12,7 @@ class ReminderModelTest {
         val original = StandaloneAlarm(
             id = "alarm-1",
             title = "Morning Standup",
+            note = "Prepare sprint demo",
             hour = 8,
             minute = 30,
             repeatDays = listOf(1, 3, 5),
