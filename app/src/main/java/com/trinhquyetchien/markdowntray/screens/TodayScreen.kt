@@ -13,12 +13,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
@@ -34,7 +35,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -42,18 +42,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.trinhquyetchien.markdowntray.data.OverdueTask
 import com.trinhquyetchien.markdowntray.data.StorageManager
-import com.trinhquyetchien.markdowntray.ui.theme.StatusOrange
+import com.trinhquyetchien.markdowntray.ui.components.TrayTopBar
+import com.trinhquyetchien.markdowntray.ui.theme.TraySize
+import com.trinhquyetchien.markdowntray.ui.theme.TraySpace
 import com.trinhquyetchien.markdowntray.viewmodel.AppViewModelFactory
 import com.trinhquyetchien.markdowntray.viewmodel.TodayViewModel
-import java.text.SimpleDateFormat
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -89,28 +87,10 @@ fun TodayScreen(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        TopAppBar(
+        TrayTopBar(
             title = {
-                Column {
-                    Text(
-                        text = fullDateTitle,
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    if (isViewingToday) {
-                        Surface(
-                            shape = MaterialTheme.shapes.extraSmall,
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.padding(top = 2.dp)
-                        ) {
-                            Text(
-                                text = "Hôm nay",
-                                color = MaterialTheme.colorScheme.primary,
-                                style = MaterialTheme.typography.labelMedium,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
-                    }
-                }
+                Text(if (isViewingToday) "Hôm nay" else "Ghi chú hằng ngày",
+                    style = MaterialTheme.typography.headlineMedium)
             },
             actions = {
                 // Hôm trước
@@ -143,9 +123,13 @@ fun TodayScreen(
                 }
             },
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer
+                containerColor = MaterialTheme.colorScheme.background
             )
         )
+
+        Text(fullDateTitle, style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = TraySpace.lg, vertical = TraySpace.sm))
 
         // Overdue Tasks Section (Chỉ hiển thị khi đang xem ngày hôm nay và có task chưa hoàn thành)
         if (isViewingToday && uiState.overdueTasks.isNotEmpty()) {
@@ -166,7 +150,7 @@ fun TodayScreen(
         }
 
         MarkdownViewer(
-            title = "Nội dung Markdown",
+            title = "Công việc của bạn",
             rawContent = uiState.rawContent,
             syncInfo = uiState.syncInfo,
             onToggleTask = { lineIndex, isChecked ->
@@ -227,10 +211,10 @@ private fun OverdueTasksHeader(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .padding(horizontal = TraySpace.lg, vertical = TraySpace.xs),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = androidx.compose.foundation.BorderStroke(1.dp, StatusOrange.copy(alpha = 0.25f))
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.25f))
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(
@@ -243,14 +227,14 @@ private fun OverdueTasksHeader(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
                         shape = CircleShape,
-                        color = StatusOrange.copy(alpha = 0.15f),
-                        modifier = Modifier.size(32.dp)
+                        color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.15f),
+                        modifier = Modifier.size(TraySpace.xxl)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Rounded.WarningAmber,
                                 contentDescription = null,
-                                tint = StatusOrange,
+                                tint = MaterialTheme.colorScheme.tertiary,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -280,7 +264,9 @@ private fun OverdueTasksHeader(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 10.dp),
+                        .heightIn(max = 200.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(top = TraySpace.md),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     tasks.forEach { task ->
@@ -302,7 +288,7 @@ private fun OverdueTasksHeader(
                                         onToggleTask(task, checked)
                                     },
                                     colors = CheckboxDefaults.colors(
-                                        uncheckedColor = StatusOrange
+                                        uncheckedColor = MaterialTheme.colorScheme.tertiary
                                     )
                                 )
 
@@ -316,19 +302,19 @@ private fun OverdueTasksHeader(
                                     Text(
                                         text = task.dateStr,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = StatusOrange
+                                        color = MaterialTheme.colorScheme.tertiary
                                     )
                                 }
 
                                 IconButton(
                                     onClick = { onMoveToToday(task) },
-                                    modifier = Modifier.size(48.dp)
+                                    modifier = Modifier.size(TraySize.touch)
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                                         contentDescription = "Chuyển sang hôm nay",
                                         tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(16.dp)
+                                        modifier = Modifier.size(TraySpace.lg)
                                     )
                                 }
                             }

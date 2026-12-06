@@ -19,9 +19,9 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Lịch hẹn hôm nay"
+            android:text="@string/widget_calendar_events_text_1"
             android:fontFamily="@font/be_vietnam_pro_semibold"
-            android:textColor="#087F75"
+            android:textColor="@color/tray_ink"
             android:textSize="15sp"
             android:textStyle="bold" />
 
@@ -29,22 +29,23 @@
             android:id="@+id/widget_badge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="#CCFBF1"
+            android:background="@color/tray_container"
             android:paddingHorizontal="6dp"
             android:paddingVertical="2dp"
-            android:text="0 lịch"
+            android:text="@string/widget_calendar_events_text_2"
             android:fontFamily="@font/be_vietnam_pro_semibold"
-            android:textColor="#064E48"
+            android:textColor="@color/tray_on_container"
             android:textSize="11sp"
             android:textStyle="bold" />
     </LinearLayout>
 
-    <View
+    <ImageView
+        android:contentDescription="@null"
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:layout_marginTop="8dp"
         android:layout_marginBottom="8dp"
-        android:background="#E5E7EB" />
+        android:background="@color/tray_outline" />
 
     <!-- Content Text -->
     <TextView
@@ -54,9 +55,9 @@
         android:ellipsize="end"
         android:lineSpacingExtra="3dp"
         android:maxLines="6"
-        android:text="Không có lịch hẹn nào"
+        android:text="@string/widget_calendar_events_text_3"
         android:fontFamily="@font/be_vietnam_pro_regular"
-        android:textColor="#526166"
+        android:textColor="@color/tray_muted"
         android:textSize="13sp" />
 
 </LinearLayout>

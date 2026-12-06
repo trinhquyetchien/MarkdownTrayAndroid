@@ -1,6 +1,5 @@
 package com.trinhquyetchien.markdowntray.screens
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,32 +10,36 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Inbox
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -51,7 +54,6 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -63,7 +65,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -71,15 +73,16 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.trinhquyetchien.markdowntray.data.MarkdownAnnotator
 import com.trinhquyetchien.markdowntray.data.MarkdownNode
 import com.trinhquyetchien.markdowntray.data.MarkdownParser
 import com.trinhquyetchien.markdowntray.data.SyncStatusInfo
-import com.trinhquyetchien.markdowntray.ui.theme.StatusGreen
-import com.trinhquyetchien.markdowntray.ui.theme.StatusOrange
+import com.trinhquyetchien.markdowntray.ui.components.TrayEmptyState
+import com.trinhquyetchien.markdowntray.ui.components.TrayTopBar
+import com.trinhquyetchien.markdowntray.ui.theme.TraySize
+import com.trinhquyetchien.markdowntray.ui.theme.TraySpace
 
 @Composable
 fun MarkdownViewer(
@@ -105,77 +108,36 @@ fun MarkdownViewer(
     val progress = if (totalCount > 0) completedCount.toFloat() / totalCount.toFloat() else 0f
 
     Column(modifier = modifier.fillMaxSize()) {
-        // Modern Clean Header Status Card
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-        ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                // Header row: Title and Edit action
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (totalCount > 0) {
-                            Surface(
-                                shape = MaterialTheme.shapes.extraSmall,
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier.padding(end = 6.dp)
-                            ) {
-                                Text(
-                                    text = "$completedCount/$totalCount",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
-                            }
-                        }
-
-                        IconButton(
-                            onClick = { showEditDialog = true },
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surface)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Edit,
-                                contentDescription = "Sửa markdown",
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = TraySpace.lg, vertical = TraySpace.sm)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    if (totalCount > 0) {
+                        Text(if (pendingCount == 0) "Đã hoàn thành tất cả công việc" else "$completedCount/$totalCount hoàn thành · $pendingCount còn lại",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-
-                if (totalCount > 0) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    LinearProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(3.dp)),
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surface,
-                        strokeCap = StrokeCap.Round
-                    )
+                IconButton(onClick = onRefresh) {
+                    Icon(Icons.Rounded.Refresh, "Kiểm tra tệp", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                IconButton(onClick = { showEditDialog = true }) {
+                    Icon(Icons.Rounded.Edit, "Sửa Markdown", tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+            if (totalCount > 0) {
+                val animatedProgress by androidx.compose.animation.core.animateFloatAsState(
+                    targetValue = progress,
+                    animationSpec = androidx.compose.animation.core.tween(com.trinhquyetchien.markdowntray.ui.theme.TrayMotion.short),
+                    label = "Task progress")
+                LinearProgressIndicator(progress = { animatedProgress },
+                    modifier = Modifier.fillMaxWidth().padding(top = TraySpace.sm).height(TraySpace.xs),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.primaryContainer)
+            }
+            if (syncInfo != null && !syncInfo.isSynced) {
+                Text(syncInfo.statusText, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.padding(top = TraySpace.sm))
             }
         }
 
@@ -184,37 +146,13 @@ fun MarkdownViewer(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+            contentPadding = PaddingValues(horizontal = TraySpace.lg, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             if (nodes.isEmpty()) {
                 item {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 48.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(
-                                imageVector = Icons.Rounded.Inbox,
-                                contentDescription = null,
-                                modifier = Modifier.size(44.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = "Chưa có nội dung ghi chú nào",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = "Nhập task bên dưới để bắt đầu",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                            )
-                        }
-                    }
+                    TrayEmptyState(Icons.Rounded.Inbox, "Trang ghi chú còn trống",
+                        "Thêm công việc bên dưới hoặc mở trình soạn thảo để bắt đầu.")
                 }
             } else {
                 itemsIndexed(nodes, key = { index, node -> "${index}_${node.hashCode()}" }) { _, node ->
@@ -246,7 +184,7 @@ fun MarkdownViewer(
                         }
                         is MarkdownNode.Divider -> {
                             HorizontalDivider(
-                                modifier = Modifier.padding(vertical = 8.dp),
+                                modifier = Modifier.padding(vertical = TraySpace.sm),
                                 color = MaterialTheme.colorScheme.outlineVariant
                             )
                         }
@@ -259,17 +197,16 @@ fun MarkdownViewer(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                .padding(horizontal = TraySpace.lg, vertical = 6.dp),
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.background
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(TraySpace.sm)
             ) {
                 OutlinedTextField(
                     value = newTaskText,
@@ -278,7 +215,7 @@ fun MarkdownViewer(
                         Text(
                             text = "Nhiệm vụ mới...",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     },
                     modifier = Modifier.weight(1f),
@@ -307,7 +244,7 @@ fun MarkdownViewer(
                         }
                     },
                     modifier = Modifier
-                        .size(42.dp)
+                        .size(TraySize.touch)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primary)
                 ) {
@@ -344,6 +281,7 @@ private fun TaskCardItem(
 ) {
     var showEditDialog by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showTaskMenu by remember { mutableStateOf(false) }
 
     val primaryColor = MaterialTheme.colorScheme.primary
     val secondaryColor = MaterialTheme.colorScheme.secondary
@@ -356,30 +294,24 @@ private fun TaskCardItem(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = (task.indentLevel * 12).dp)
-            .clip(RoundedCornerShape(14.dp))
-            .clickable { onCheckedChange(!task.isChecked) },
-        shape = RoundedCornerShape(14.dp),
-        color = if (task.isChecked) MaterialTheme.colorScheme.surfaceContainerLow
-        else MaterialTheme.colorScheme.surfaceContainer,
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            if (task.isChecked) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
-            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-        )
+            .padding(start = (task.indentLevel.coerceAtMost(4) * 12).dp)
+            .clip(MaterialTheme.shapes.small)
+            .toggleable(value = task.isChecked, role = Role.Checkbox, onValueChange = onCheckedChange),
+        shape = MaterialTheme.shapes.small,
+        color = Color.Transparent
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .padding(horizontal = 10.dp, vertical = TraySpace.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Checkbox(
                 checked = task.isChecked,
-                onCheckedChange = onCheckedChange,
+                onCheckedChange = null,
                 colors = CheckboxDefaults.colors(
                     checkedColor = MaterialTheme.colorScheme.primary,
-                    uncheckedColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    uncheckedColor = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             )
 
@@ -389,37 +321,23 @@ private fun TaskCardItem(
                     style = MaterialTheme.typography.bodyLarge.copy(
                         textDecoration = if (task.isChecked) TextDecoration.LineThrough else TextDecoration.None
                     ),
-                    color = if (task.isChecked) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                    color = if (task.isChecked) MaterialTheme.colorScheme.onSurfaceVariant
                     else MaterialTheme.colorScheme.onSurface,
                     fontWeight = if (task.isChecked) FontWeight.Normal else FontWeight.Medium
                 )
             }
 
-            if (onUpdateText != null) {
-                IconButton(
-                    onClick = { showEditDialog = true },
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Edit,
-                        contentDescription = "Sửa task",
-                        modifier = Modifier.size(16.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                    )
-                }
-            }
-
-            if (onDelete != null) {
-                IconButton(
-                    onClick = { showDeleteConfirm = true },
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Delete,
-                        contentDescription = "Xóa task",
-                        modifier = Modifier.size(16.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                    )
+            if (onUpdateText != null || onDelete != null) {
+                Box {
+                    IconButton(onClick = { showTaskMenu = true }) {
+                        Icon(Icons.Rounded.MoreVert, "Tùy chọn nhiệm vụ", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    DropdownMenu(expanded = showTaskMenu, onDismissRequest = { showTaskMenu = false }) {
+                        if (onUpdateText != null) DropdownMenuItem(text = { Text("Chỉnh sửa") },
+                            onClick = { showTaskMenu = false; showEditDialog = true })
+                        if (onDelete != null) DropdownMenuItem(text = { Text("Xóa", color = MaterialTheme.colorScheme.error) },
+                            onClick = { showTaskMenu = false; showDeleteConfirm = true })
+                    }
                 }
             }
         }
@@ -501,7 +419,7 @@ private fun BulletListItem(item: MarkdownNode.BulletList) {
     ) {
         Box(
             modifier = Modifier
-                .padding(top = 8.dp, end = 8.dp)
+                .padding(top = TraySpace.sm, end = TraySpace.sm)
                 .size(5.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.primary)
@@ -557,7 +475,7 @@ private fun BlockQuoteItem(text: String) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 3.dp),
-        shape = RoundedCornerShape(8.dp),
+        shape = MaterialTheme.shapes.extraSmall,
         color = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Row(modifier = Modifier.padding(10.dp)) {
@@ -567,7 +485,7 @@ private fun BlockQuoteItem(text: String) {
                     .height(20.dp)
                     .background(MaterialTheme.colorScheme.primary)
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(TraySpace.sm))
             Text(
                 text = annotated,
                 style = MaterialTheme.typography.bodyMedium,
@@ -581,9 +499,9 @@ private fun BlockQuoteItem(text: String) {
 @Composable
 private fun HeaderItem(header: MarkdownNode.Header) {
     val (style, topPadding, bottomPadding) = when (header.level) {
-        1 -> Triple(MaterialTheme.typography.headlineMedium, 12.dp, 4.dp)
-        2 -> Triple(MaterialTheme.typography.titleLarge, 10.dp, 4.dp)
-        else -> Triple(MaterialTheme.typography.titleMedium, 8.dp, 2.dp)
+        1 -> Triple(MaterialTheme.typography.headlineMedium, TraySpace.md, TraySpace.xs)
+        2 -> Triple(MaterialTheme.typography.titleLarge, 10.dp, TraySpace.xs)
+        else -> Triple(MaterialTheme.typography.titleMedium, TraySpace.sm, 2.dp)
     }
 
     Row(
@@ -599,7 +517,7 @@ private fun HeaderItem(header: MarkdownNode.Header) {
                 .clip(RoundedCornerShape(2.dp))
                 .background(MaterialTheme.colorScheme.primary)
         )
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(TraySpace.sm))
         Text(
             text = header.text,
             style = style,
@@ -653,8 +571,9 @@ fun ModernMarkdownEditorDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Scaffold(
+            modifier = Modifier.imePadding(),
             topBar = {
-                TopAppBar(
+                TrayTopBar(
                     title = {
                         Text(
                             text = "Soạn thảo Markdown",
@@ -677,7 +596,7 @@ fun ModernMarkdownEditorDialog(
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer
+                        containerColor = MaterialTheme.colorScheme.background
                     )
                 )
             },
@@ -692,8 +611,8 @@ fun ModernMarkdownEditorDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                .padding(horizontal = TraySpace.sm, vertical = TraySpace.xs),
+                            horizontalArrangement = Arrangement.spacedBy(TraySpace.xs)
                         ) {
                             ToolbarButton(label = "Task", onClick = { insertSyntax("- [ ] ") })
                             ToolbarButton(label = "B", onClick = { insertSyntax("**", "**") })
@@ -713,6 +632,7 @@ fun ModernMarkdownEditorDialog(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
+                    .consumeWindowInsets(innerPadding)
             ) {
                 PrimaryTabRow(
                     selectedTabIndex = selectedTab,
@@ -737,7 +657,7 @@ fun ModernMarkdownEditorDialog(
                         onValueChange = { textFieldValue = it },
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(16.dp),
+                            .padding(TraySpace.lg),
                         shape = MaterialTheme.shapes.small,
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -751,7 +671,7 @@ fun ModernMarkdownEditorDialog(
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(16.dp),
+                            .padding(TraySpace.lg),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         itemsIndexed(previewNodes) { _, node ->
@@ -762,7 +682,7 @@ fun ModernMarkdownEditorDialog(
                                 is MarkdownNode.NumberedList -> NumberedListItem(item = node)
                                 is MarkdownNode.BlockQuote -> BlockQuoteItem(text = node.text)
                                 is MarkdownNode.NormalText -> NormalTextItem(item = node)
-                                is MarkdownNode.Divider -> HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                                is MarkdownNode.Divider -> HorizontalDivider(modifier = Modifier.padding(vertical = TraySpace.sm))
                             }
                         }
                     }
@@ -778,15 +698,12 @@ private fun ToolbarButton(label: String, onClick: () -> Unit) {
         shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier
-            .height(48.dp)
+            .height(TraySize.touch)
             .clickable { onClick() }
     ) {
-        Text(
-            text = label,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+        Box(Modifier.padding(horizontal = TraySpace.md), contentAlignment = Alignment.Center) {
+            Text(label, style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+        }
     }
 }

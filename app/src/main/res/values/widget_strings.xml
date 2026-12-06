@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_calendar_events_text_1">Lịch hẹn hôm nay</string>
+    <string name="widget_calendar_events_text_2">0 lịch</string>
+    <string name="widget_calendar_events_text_3">Không có lịch hẹn nào</string>
+    <string name="widget_today_tasks_text_1">Hôm nay</string>
+    <string name="widget_today_tasks_text_2">0 task</string>
+    <string name="widget_today_tasks_text_3">Chưa có nhiệm vụ nào</string>
+    <string name="widget_deadline_tasks_text_1">Deadline</string>
+    <string name="widget_deadline_tasks_text_2">0 việc</string>
+    <string name="widget_deadline_tasks_text_3">Không có deadline nào</string>
+</resources>

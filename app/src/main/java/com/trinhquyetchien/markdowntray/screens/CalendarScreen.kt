@@ -14,28 +14,32 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Alarm
-import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.Delete
@@ -59,7 +63,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -75,31 +78,40 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.trinhquyetchien.markdowntray.data.CalendarEvent
 import com.trinhquyetchien.markdowntray.data.CalendarOccurrence
 import com.trinhquyetchien.markdowntray.data.CalendarUtils
 import com.trinhquyetchien.markdowntray.data.CalendarViewMode
 import com.trinhquyetchien.markdowntray.data.StorageManager
+import com.trinhquyetchien.markdowntray.ui.components.TrayChoice
+import com.trinhquyetchien.markdowntray.ui.components.TrayDialog
+import com.trinhquyetchien.markdowntray.ui.components.TrayEmptyState
+import com.trinhquyetchien.markdowntray.ui.components.TrayTopBar
+import com.trinhquyetchien.markdowntray.ui.theme.EventColorOptions
+import com.trinhquyetchien.markdowntray.ui.theme.TraySize
+import com.trinhquyetchien.markdowntray.ui.theme.TraySpace
 import com.trinhquyetchien.markdowntray.viewmodel.AppViewModelFactory
 import com.trinhquyetchien.markdowntray.viewmodel.CalendarViewModel
-import kotlinx.coroutines.delay
-import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -140,11 +152,11 @@ fun CalendarScreen(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
-            TopAppBar(
+            TrayTopBar(
                 title = {
                     Text(
-                        text = "Lịch biểu",
-                        style = MaterialTheme.typography.titleLarge
+                        text = "Lịch của bạn",
+                        style = MaterialTheme.typography.headlineMedium
                     )
                 },
                 actions = {
@@ -158,7 +170,7 @@ fun CalendarScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    containerColor = MaterialTheme.colorScheme.background
                 )
             )
         },
@@ -206,7 +218,7 @@ fun CalendarScreen(
                     Calendar.SUNDAY -> "Chủ Nhật"
                     else -> ""
                 }
-                "$dayOfWeek, ngày ${cal.get(Calendar.DAY_OF_MONTH)} tháng ${cal.get(Calendar.MONTH) + 1} năm ${cal.get(Calendar.YEAR)}"
+                "$dayOfWeek, ${cal.get(Calendar.DAY_OF_MONTH)} tháng ${cal.get(Calendar.MONTH) + 1}"
             }
 
             Text(
@@ -214,7 +226,7 @@ fun CalendarScreen(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                modifier = Modifier.padding(horizontal = TraySpace.lg, vertical = 6.dp)
             )
 
             // 2. NỘI DUNG THEO 2 CHẾ ĐỘ XEM: DANH SÁCH HOẶC LỊCH
@@ -421,151 +433,51 @@ private fun TopTimeNavBar(
     }
     val dayNames = listOf("T2", "T3", "T4", "T5", "T6", "T7", "CN")
 
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            // Hàng 1: Nút tuần trước, Hôm nay, Tuần sau + Tab chuyển chế độ (Danh sách / Lịch)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Điều hướng tuần
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = onNavigatePrevWeek,
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Tuần trước", modifier = Modifier.size(18.dp))
-                    }
-
-                    Surface(
-                shape = MaterialTheme.shapes.small,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.clickable { onNavigateToday() }
-                    ) {
-                        Text(
-                            text = "Hôm nay",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
-
-                    IconButton(
-                        onClick = onNavigateNextWeek,
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = "Tuần sau", modifier = Modifier.size(18.dp))
-                    }
-                }
-
-                // 2 Chế độ xem duy nhất: "Danh sách" & "Lịch"
-                Row(
-                    modifier = Modifier
-                        .clip(MaterialTheme.shapes.medium)
-                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                        .padding(3.dp)
-                ) {
-                    ViewModeButton(
-                        label = "Danh sách",
-                        selected = viewMode == CalendarViewMode.DAY,
-                        onClick = { onViewModeChange(CalendarViewMode.DAY) }
-                    )
-                    ViewModeButton(
-                        label = "Lịch",
-                        selected = viewMode == CalendarViewMode.TIMELINE,
-                        onClick = { onViewModeChange(CalendarViewMode.TIMELINE) }
-                    )
-                }
+    Column(Modifier.fillMaxWidth().padding(horizontal = TraySpace.lg)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onOpenDatePicker, modifier = Modifier.weight(1f)) {
+                Text("Tháng ${selectedCalendar.get(Calendar.MONTH) + 1}, ${selectedCalendar.get(Calendar.YEAR)}",
+                    style = MaterialTheme.typography.titleMedium)
             }
-
-            // Hàng 2: Dải 7 nút ngày trong tuần hiện tại
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                weekDates.forEachIndexed { idx, date ->
-                    val dateCal = Calendar.getInstance().apply { time = date }
-                    val ymd = CalendarUtils.formatYMD(date)
-                    val isSelected = ymd == selectedYMD
-                    val isToday = ymd == todayYMD
-
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(
-                                if (isSelected) MaterialTheme.colorScheme.primary
-                                else if (isToday) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                                else Color.Transparent
-                            )
-                            .clickable { onSelectDate(ymd, dateCal) }
-                            .padding(vertical = 6.dp)
-                    ) {
-                        Text(
-                            text = dayNames[idx],
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = SimpleDateFormat("dd", Locale.getDefault()).format(date),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal,
-                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                        )
-
-                        // Chấm chỉ báo sự kiện có trong ngày
-                        val dayOccs = CalendarUtils.getOccurrencesForDate(allEvents, ymd)
-                        if (dayOccs.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(3.dp))
-                            Box(
-                                modifier = Modifier
-                                    .size(4.dp)
-                                    .clip(CircleShape)
-                                    .background(if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary)
-                            )
-                        } else {
-                            Spacer(modifier = Modifier.height(7.dp))
-                        }
-                    }
-                }
+            IconButton(onClick = onNavigatePrevWeek) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Tuần trước")
             }
-
-            HorizontalDivider(
-                modifier = Modifier.padding(top = 4.dp),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-            )
+            TextButton(onClick = onNavigateToday) { Text("Hôm nay") }
+            IconButton(onClick = onNavigateNextWeek) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowForward, "Tuần sau")
+            }
         }
-    }
-}
-
-@Composable
-private fun ViewModeButton(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    Surface(
-        shape = MaterialTheme.shapes.small,
-        color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-        modifier = Modifier.clickable { onClick() }
-    ) {
-        Text(
-            text = label,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            style = MaterialTheme.typography.labelMedium,
-            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(TraySpace.xs)) {
+            weekDates.forEachIndexed { index, date ->
+                val ymd = CalendarUtils.formatYMD(date)
+                val isSelected = ymd == selectedYMD
+                val hasEvents = CalendarUtils.getOccurrencesForDate(allEvents, ymd).isNotEmpty()
+                val dateCal = Calendar.getInstance().apply { time = date }
+                Surface(
+                    modifier = Modifier.widthIn(min = TraySize.touch).weight(1f)
+                        .selectable(selected = isSelected, role = Role.Tab,
+                            onClick = { onSelectDate(ymd, dateCal) })
+                        .semantics { contentDescription = "$ymd${if (ymd == todayYMD) ", hôm nay" else ""}${if (hasEvents) ", có lịch hẹn" else ""}" },
+                    shape = MaterialTheme.shapes.small,
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow,
+                    contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                ) {
+                    Column(Modifier.padding(vertical = TraySpace.md), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(dayNames[index], style = MaterialTheme.typography.labelMedium)
+                        Text(dateCal.get(Calendar.DAY_OF_MONTH).toString(), style = MaterialTheme.typography.titleMedium)
+                        Box(Modifier.padding(top = TraySpace.xs).size(TraySpace.xs).clip(CircleShape)
+                            .background(if (hasEvents) (if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary) else Color.Transparent))
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(vertical = TraySpace.md), horizontalArrangement = Arrangement.spacedBy(TraySpace.sm)) {
+            TrayChoice("Danh sách", viewMode == CalendarViewMode.DAY,
+                { onViewModeChange(CalendarViewMode.DAY) }, Modifier.weight(1f))
+            TrayChoice("Dòng thời gian", viewMode == CalendarViewMode.TIMELINE,
+                { onViewModeChange(CalendarViewMode.TIMELINE) }, Modifier.weight(1f))
+        }
     }
 }
 
@@ -717,10 +629,10 @@ private fun DraggableTimelineView(
                     Text(
                         text = String.format(Locale.US, "%02d:00", hour),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
                             .width(52.dp)
-                            .padding(start = 8.dp, top = 2.dp)
+                            .padding(start = TraySpace.sm, top = 2.dp)
                     )
                     HorizontalDivider(
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
@@ -734,7 +646,7 @@ private fun DraggableTimelineView(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 54.dp, end = 12.dp)
+                .padding(start = 54.dp, end = TraySpace.md)
         ) {
             val totalAvailableWidth = maxWidth
 
@@ -747,7 +659,7 @@ private fun DraggableTimelineView(
                     occurrence = layout.occurrence,
                     hourHeightPx = hourHeightPx,
                     offsetX = colWidth * colIdx,
-                    itemWidth = colWidth - 4.dp,
+                    itemWidth = colWidth - TraySpace.xs,
                     onClick = { onOccurrenceClick(layout.occurrence) },
                     onDragCommit = { startH, startM, endH, endM ->
                         onOccurrenceTimeChanged(layout.occurrence, startH, startM, endH, endM)
@@ -765,26 +677,26 @@ private fun DraggableTimelineView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .offset(y = currentTimeTopDp - 6.dp)
-                    .padding(end = 4.dp),
+                    .padding(end = TraySpace.xs),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Mốc chấm đỏ + nhãn giờ
                 Box(
                     modifier = Modifier
                         .width(52.dp)
-                        .padding(start = 4.dp),
+                        .padding(start = TraySpace.xs),
                     contentAlignment = Alignment.CenterStart
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(4.dp),
-                        color = Color(0xFFEF4444)
+                        shape = RoundedCornerShape(TraySpace.xs),
+                        color = MaterialTheme.colorScheme.tertiary
                     ) {
                         Text(
                             text = String.format(Locale.US, "%02d:%02d", currentMinuteOfDay / 60, currentMinuteOfDay % 60),
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onTertiary,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                            modifier = Modifier.padding(horizontal = TraySpace.xs, vertical = 1.dp)
                         )
                     }
                 }
@@ -794,7 +706,7 @@ private fun DraggableTimelineView(
                     modifier = Modifier
                         .size(10.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFFEF4444))
+                        .background(MaterialTheme.colorScheme.tertiary)
                 )
 
                 // Đường kẻ ngang đỏ đậm xuyên suốt
@@ -802,7 +714,7 @@ private fun DraggableTimelineView(
                     modifier = Modifier
                         .weight(1f)
                         .height(2.dp)
-                        .background(Color(0xFFEF4444))
+                        .background(MaterialTheme.colorScheme.tertiary)
                 )
             }
         }
@@ -844,14 +756,14 @@ private fun DraggableEventBlock(
             .offset(x = offsetX, y = baseTopDp)
             .graphicsLayer {
                 translationY = dragDeltaY
-                shadowElevation = if (isDragging) 8.dp.toPx() else 2.dp.toPx()
+                shadowElevation = if (isDragging) TraySpace.sm.toPx() else 0f
                 alpha = if (isDragging) 0.95f else 0.90f
                 scaleX = if (isDragging) 1.02f else 1.0f
                 scaleY = if (isDragging) 1.02f else 1.0f
             }
             .width(itemWidth)
             .height(heightDp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(MaterialTheme.shapes.small)
             .pointerInput(occurrence.event.id) {
                 detectDragGestures(
                     onDragStart = {
@@ -885,14 +797,14 @@ private fun DraggableEventBlock(
                 )
             }
             .clickable { onClick() },
-        color = evColor.copy(alpha = 0.92f),
-        shape = RoundedCornerShape(12.dp),
-        shadowElevation = 2.dp
+        color = evColor.copy(alpha = 0.16f).compositeOver(MaterialTheme.colorScheme.surface),
+        shape = MaterialTheme.shapes.small,
+        shadowElevation = 0.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+                .padding(horizontal = TraySpace.sm, vertical = TraySpace.xs),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -901,32 +813,32 @@ private fun DraggableEventBlock(
                         text = occurrence.event.title,
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
                     if (occurrence.event.alarmEnabled) {
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(TraySpace.xs))
                         Icon(
                             imageVector = Icons.Rounded.NotificationsActive,
                             contentDescription = "Báo thức",
-                            tint = Color.White.copy(alpha = 0.9f),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(13.dp)
                         )
                     }
                 }
-                Text(
+                if (heightDp >= 48.dp) Text(
                     text = String.format(Locale.US, "%02d:%02d - %02d:%02d", occurrence.startHour, occurrence.startMinute, occurrence.endHour, occurrence.endMinute),
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.9f)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
             Icon(
                 imageVector = Icons.Rounded.TouchApp,
                 contentDescription = "Kéo để đổi giờ",
-                tint = Color.White.copy(alpha = 0.6f),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(14.dp)
             )
         }
@@ -944,36 +856,17 @@ private fun DayScheduleView(
     modifier: Modifier = Modifier
 ) {
     if (occurrences.isEmpty()) {
-        Box(
-            modifier = modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(
-                    imageVector = Icons.Rounded.Event,
-                    contentDescription = null,
-                    modifier = Modifier.size(48.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Không có công việc nào trong ngày",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = "Bấm dấu + bên dưới để thêm công việc mới",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                )
-            }
+        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            TrayEmptyState(Icons.Rounded.Event, "Một ngày còn trống",
+                "Chạm + để thêm công việc hoặc lịch hẹn cho ngày này.")
         }
     } else {
         LazyColumn(
             modifier = modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = TraySpace.lg, vertical = 6.dp),
+            contentPadding = PaddingValues(bottom = TraySize.listBottom),
+            verticalArrangement = Arrangement.spacedBy(TraySpace.md)
         ) {
             items(occurrences, key = { "${it.event.id}_${it.startHour}_${it.startMinute}" }) { occ ->
                 EventCard(
@@ -1006,109 +899,33 @@ private fun EventCard(
         occurrence.endMinute
     )
 
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable { onClick() },
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TraySpace.md)) {
+        Column(Modifier.widthIn(min = 56.dp).padding(top = TraySpace.lg)) {
+            Text(String.format(Locale.US, "%02d:%02d", occurrence.startHour, occurrence.startMinute),
+                style = MaterialTheme.typography.titleSmall)
+            Text(String.format(Locale.US, "%02d:%02d", occurrence.endHour, occurrence.endMinute),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Surface(
+            onClick = onClick,
+            modifier = Modifier.weight(1f),
+            shape = MaterialTheme.shapes.medium,
+            color = eventColor.copy(alpha = 0.10f).compositeOver(MaterialTheme.colorScheme.surface)
         ) {
-            // Color accent bar
-            Box(
-                modifier = Modifier
-                    .width(4.dp)
-                    .height(42.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(eventColor)
-            )
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = ev.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    if (ev.alarmEnabled) {
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Icon(
-                            imageVector = Icons.Rounded.NotificationsActive,
-                            contentDescription = "Báo thức",
-                            modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-
-                    if (occurrence.isRecurring) {
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Icon(
-                            imageVector = Icons.Rounded.Repeat,
-                            contentDescription = "Lặp lại",
-                            modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Rounded.AccessTime,
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = timeRangeStr,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.Medium
-                    )
-
-                    if (ev.alarmEnabled) {
-                        val leadText = if (ev.alarmLeadMinutes == 0) "Đúng giờ" else "Trước ${ev.alarmLeadMinutes}p"
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
-                        ) {
-                            Text(
-                                text = "⏰ $leadText",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
+            Column(Modifier.padding(TraySpace.lg), verticalArrangement = Arrangement.spacedBy(TraySpace.sm)) {
+                Text(ev.title, style = MaterialTheme.typography.titleMedium)
+                if (ev.note.isNotBlank()) Text(ev.note, style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (ev.alarmEnabled || occurrence.isRecurring) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(TraySpace.sm), verticalAlignment = Alignment.CenterVertically) {
+                        if (ev.alarmEnabled) {
+                            Icon(Icons.Rounded.NotificationsActive, null, modifier = Modifier.size(TraySpace.lg),
+                                tint = MaterialTheme.colorScheme.primary)
+                            Text(if (ev.alarmLeadMinutes == 0) "Đúng giờ" else "Trước ${ev.alarmLeadMinutes} phút",
+                                style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
                         }
+                        if (occurrence.isRecurring) Icon(Icons.Rounded.Repeat, "Lặp lại", modifier = Modifier.size(TraySpace.lg))
                     }
-                }
-
-                if (ev.note.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(3.dp))
-                    Text(
-                        text = ev.note,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
                 }
             }
         }
@@ -1159,16 +976,7 @@ private fun EventEditDialog(
         }
     }
 
-    val colorOptions = listOf(
-        "#0F766E", // Emerald (Mặc định)
-        "#2DD4BF", // Mint
-        "#3B82F6", // Blue
-        "#10B981", // Green
-        "#F59E0B", // Amber
-        "#EF4444", // Red
-        "#8B5CF6", // Purple
-        "#64748B"  // Slate
-    )
+    val colorOptions = EventColorOptions
 
     val weekDays = listOf(
         Pair(1, "T2"),
@@ -1188,299 +996,284 @@ private fun EventEditDialog(
         Pair(60, "Trước 1h")
     )
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .clip(RoundedCornerShape(20.dp)),
-            color = MaterialTheme.colorScheme.surface,
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    TrayDialog(onDismiss = onDismiss) {
+        // Header
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(
-                modifier = Modifier
-                    .padding(20.dp)
-                    .verticalScroll(rememberScrollState())
+            Text(
+                text = if (existingEvent == null) "Thêm công việc" else "Chi tiết công việc",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = onDismiss, modifier = Modifier.size(TraySize.touch)) {
+                Icon(Icons.Rounded.Close, contentDescription = "Đóng", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(TraySpace.lg))
+
+        // Title Input
+        OutlinedTextField(
+            value = title,
+            onValueChange = { title = it },
+            label = { Text("Tiêu đề") },
+            placeholder = { Text("Bạn định làm gì?") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            shape = MaterialTheme.shapes.small
+        )
+
+        Spacer(modifier = Modifier.height(TraySpace.md))
+
+        // Note Input
+        OutlinedTextField(
+            value = note,
+            onValueChange = { note = it },
+            label = { Text("Ghi chú / Mô tả") },
+            modifier = Modifier.fillMaxWidth(),
+            maxLines = 3,
+            shape = MaterialTheme.shapes.small
+        )
+
+        Spacer(modifier = Modifier.height(TraySpace.lg))
+
+        // Time Pickers (Start - End)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(TraySpace.md)
+        ) {
+            // Start Time Button
+            OutlinedButton(
+                onClick = {
+                    val (h, m) = CalendarUtils.parseTime(startTime)
+                    TimePickerDialog(context, { _, hour, minute ->
+                        startTime = String.format(Locale.US, "%02d:%02d", hour, minute)
+                    }, h, m, true).show()
+                },
+                modifier = Modifier.weight(1f),
+                shape = MaterialTheme.shapes.small
             ) {
-                // Header
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Bắt đầu", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(startTime, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+
+            // End Time Button
+            OutlinedButton(
+                onClick = {
+                    val (h, m) = CalendarUtils.parseTime(endTime)
+                    TimePickerDialog(context, { _, hour, minute ->
+                        endTime = String.format(Locale.US, "%02d:%02d", hour, minute)
+                    }, h, m, true).show()
+                },
+                modifier = Modifier.weight(1f),
+                shape = MaterialTheme.shapes.small
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Kết thúc", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(endTime, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(TraySpace.lg))
+
+        // TÍNH NĂNG BÁO THỨC / NHẮC NHỞ HẸN GIỜ
+        Surface(
+            shape = MaterialTheme.shapes.small,
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(14.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (existingEvent == null) "Thêm công việc" else "Chi tiết công việc",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Đóng", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Title Input
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text("Tiêu đề") },
-                    placeholder = { Text("Bạn định làm gì?") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp)
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Note Input
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it },
-                    label = { Text("Ghi chú / Mô tả") },
-                    modifier = Modifier.fillMaxWidth(),
-                    maxLines = 3,
-                    shape = RoundedCornerShape(12.dp)
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Time Pickers (Start - End)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    // Start Time Button
-                    OutlinedButton(
-                        onClick = {
-                            val (h, m) = CalendarUtils.parseTime(startTime)
-                            TimePickerDialog(context, { _, hour, minute ->
-                                startTime = String.format(Locale.US, "%02d:%02d", hour, minute)
-                            }, h, m, true).show()
-                        },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("Bắt đầu", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(startTime, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                        }
-                    }
-
-                    // End Time Button
-                    OutlinedButton(
-                        onClick = {
-                            val (h, m) = CalendarUtils.parseTime(endTime)
-                            TimePickerDialog(context, { _, hour, minute ->
-                                endTime = String.format(Locale.US, "%02d:%02d", hour, minute)
-                            }, h, m, true).show()
-                        },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("Kết thúc", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(endTime, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // TÍNH NĂNG BÁO THỨC / NHẮC NHỞ HẸN GIỜ
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Alarm,
-                                    contentDescription = null,
-                                    tint = if (alarmEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Column {
-                                    Text(
-                                        text = "Báo thức & Nhắc nhở",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    Text(
-                                        text = if (alarmEnabled) "Sẽ phát chuông/rung khi đến giờ" else "Tắt nhắc nhở",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-
-                            Switch(
-                                checked = alarmEnabled,
-                                onCheckedChange = { alarmEnabled = it },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary
-                                )
-                            )
-                        }
-
-                        if (alarmEnabled) {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = "Thời gian nhắc trước:",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                alarmLeadOptions.forEach { (mins, label) ->
-                                    val isSelected = alarmLeadMinutes == mins
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                                        border = androidx.compose.foundation.BorderStroke(
-                                            1.dp,
-                                            if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                                        ),
-                                        modifier = Modifier.clickable { alarmLeadMinutes = mins }
-                                    ) {
-                                        Text(
-                                            text = label,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Color picker
-                Text("Màu sắc", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    colorOptions.forEach { hex ->
-                        val color = Color(android.graphics.Color.parseColor(hex))
-                        val isSelected = selectedColor.equals(hex, ignoreCase = true)
+                    Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Alarm,
+                            contentDescription = null,
+                            tint = if (alarmEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(TraySpace.sm))
+                        Column {
+                            Text(
+                                text = "Báo thức & Nhắc nhở",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = if (alarmEnabled) "Sẽ phát chuông/rung khi đến giờ" else "Tắt nhắc nhở",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
 
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .background(color)
-                                .clickable { selectedColor = hex }
-                                .then(
-                                    if (isSelected) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                                    else Modifier
+                    Switch(
+                        checked = alarmEnabled,
+                        onCheckedChange = { alarmEnabled = it },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                            checkedTrackColor = MaterialTheme.colorScheme.primary
+                        )
+                    )
+                }
+
+                if (alarmEnabled) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "Thời gian nhắc trước:",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        alarmLeadOptions.forEach { (mins, label) ->
+                            val isSelected = alarmLeadMinutes == mins
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                                border = androidx.compose.foundation.BorderStroke(
+                                    1.dp,
+                                    if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                ),
+                                modifier = Modifier.heightIn(min = TraySize.touch).selectable(selected = isSelected, role = Role.RadioButton) { alarmLeadMinutes = mins }
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                 )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(TraySpace.lg))
+
+        // Color picker
+        Text("Màu sắc", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+        Spacer(modifier = Modifier.height(6.dp))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(TraySpace.sm),
+            verticalArrangement = Arrangement.spacedBy(TraySpace.sm)
+        ) {
+            colorOptions.forEach { hex ->
+                val color = Color(android.graphics.Color.parseColor(hex))
+                val isSelected = selectedColor.equals(hex, ignoreCase = true)
+
+                Box(
+                    modifier = Modifier
+                        .size(TraySize.touch)
+                        .semantics { contentDescription = "Màu $hex" }
+                        .clip(CircleShape)
+                        .background(color)
+                        .selectable(selected = isSelected, role = Role.RadioButton) { selectedColor = hex }
+                        .then(
+                            if (isSelected) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                            else Modifier
+                        )
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(TraySpace.lg))
+
+        // Repeat Days Selector
+        Text("Lặp lại hàng tuần", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+        Spacer(modifier = Modifier.height(6.dp))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(TraySpace.xs),
+            verticalArrangement = Arrangement.spacedBy(TraySpace.xs)
+        ) {
+            weekDays.forEach { (dayInt, dayLabel) ->
+                val isChecked = repeatDays.contains(dayInt)
+                Surface(
+                    shape = CircleShape,
+                    color = if (isChecked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier
+                        .size(TraySize.touch)
+                        .toggleable(value = isChecked, role = Role.Checkbox) { checked ->
+                            if (checked) repeatDays.add(dayInt) else repeatDays.remove(dayInt)
+                        }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = dayLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isChecked) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
+            }
+        }
 
-                Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(TraySpace.xl))
 
-                // Repeat Days Selector
-                Text("Lặp lại hàng tuần", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    weekDays.forEach { (dayInt, dayLabel) ->
-                        val isChecked = repeatDays.contains(dayInt)
-                        Surface(
-                            shape = CircleShape,
-                            color = if (isChecked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clickable {
-                                    if (isChecked) repeatDays.remove(dayInt)
-                                    else repeatDays.add(dayInt)
-                                }
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = dayLabel,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isChecked) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
+        // Actions: Save & Delete
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(TraySpace.sm, Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(TraySpace.sm)
+        ) {
+            if (onDelete != null) {
+                IconButton(onClick = onDelete) {
+                    Icon(Icons.Rounded.Delete, contentDescription = "Xóa công việc", tint = MaterialTheme.colorScheme.error)
                 }
+            }
 
-                Spacer(modifier = Modifier.height(24.dp))
+            TextButton(onClick = onDismiss) {
+                Text("Hủy")
+            }
 
-                // Actions: Save & Delete
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (onDelete != null) {
-                        IconButton(onClick = onDelete) {
-                            Icon(Icons.Rounded.Delete, contentDescription = "Xóa công việc", tint = MaterialTheme.colorScheme.error)
-                        }
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
+            Spacer(modifier = Modifier.width(TraySpace.sm))
 
-                    TextButton(onClick = onDismiss) {
-                        Text("Hủy")
-                    }
+            Button(
+                onClick = {
+                    val cleanTitle = title.trim().ifEmpty { "Không tiêu đề" }
+                    val startDateTime = "${dateStr}T${startTime}:00"
+                    val endDateTime = "${dateStr}T${endTime}:00"
 
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    Button(
-                        onClick = {
-                            val cleanTitle = title.trim().ifEmpty { "Không tiêu đề" }
-                            val startDateTime = "${dateStr}T${startTime}:00"
-                            val endDateTime = "${dateStr}T${endTime}:00"
-
-                            val event = CalendarEvent(
-                                id = existingEvent?.id ?: System.currentTimeMillis().toString(),
-                                title = cleanTitle,
-                                note = note.trim(),
-                                color = selectedColor,
-                                start = startDateTime,
-                                end = endDateTime,
-                                repeatDays = repeatDays.toList(),
-                                exceptionDates = existingEvent?.exceptionDates ?: emptyList(),
-                                untilDate = existingEvent?.untilDate,
-                                alarmEnabled = alarmEnabled,
-                                alarmLeadMinutes = alarmLeadMinutes
-                            )
-                            onSave(event)
-                        },
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text("Lưu", fontWeight = FontWeight.Bold)
-                    }
-                }
+                    val event = CalendarEvent(
+                        id = existingEvent?.id ?: System.currentTimeMillis().toString(),
+                        title = cleanTitle,
+                        note = note.trim(),
+                        color = selectedColor,
+                        start = startDateTime,
+                        end = endDateTime,
+                        repeatDays = repeatDays.toList(),
+                        exceptionDates = existingEvent?.exceptionDates ?: emptyList(),
+                        untilDate = existingEvent?.untilDate,
+                        alarmEnabled = alarmEnabled,
+                        alarmLeadMinutes = alarmLeadMinutes
+                    )
+                    onSave(event)
+                },
+                shape = MaterialTheme.shapes.small
+            ) {
+                Text("Lưu", fontWeight = FontWeight.Bold)
             }
         }
     }

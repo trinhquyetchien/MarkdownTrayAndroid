@@ -1,6 +1,5 @@
 package com.trinhquyetchien.markdowntray.screens
 
-import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -9,24 +8,26 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Sync
@@ -40,7 +41,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,10 +59,12 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.trinhquyetchien.markdowntray.data.FilePathUtils
 import com.trinhquyetchien.markdowntray.data.StorageManager
+import com.trinhquyetchien.markdowntray.ui.components.TrayTopBar
+import com.trinhquyetchien.markdowntray.ui.theme.TraySpace
 import com.trinhquyetchien.markdowntray.viewmodel.AppViewModelFactory
 import com.trinhquyetchien.markdowntray.viewmodel.SettingsViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     storageManager: StorageManager,
@@ -144,11 +146,11 @@ fun SettingsScreen(
     var showFilesDialog by remember { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxSize()) {
-        TopAppBar(
+        TrayTopBar(
             title = {
                 Text(
                     text = "Cài đặt",
-                    style = MaterialTheme.typography.titleLarge
+                    style = MaterialTheme.typography.headlineMedium
                 )
             },
             actions = {
@@ -164,16 +166,17 @@ fun SettingsScreen(
                 }
             },
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer
+                containerColor = MaterialTheme.colorScheme.background
             )
         )
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .imePadding()
                 .verticalScroll(scrollState)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(TraySpace.lg),
+            verticalArrangement = Arrangement.spacedBy(TraySpace.lg)
         ) {
             // MỤC MỞ QUẢN LÝ TẬP TIN & THƯ MỤC NOTE
             Surface(
@@ -185,7 +188,7 @@ fun SettingsScreen(
                     .clickable { showFilesDialog = true }
             ) {
                 Row(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(TraySpace.lg),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
@@ -205,12 +208,12 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Quản lý Tập tin & Ghi chú",
+                            text = "Thư viện ghi chú",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = "Duyệt thư mục, tạo mới và mở các file Markdown",
+                            text = "Mở, tìm kiếm và sắp xếp ghi chú",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -218,7 +221,7 @@ fun SettingsScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                         contentDescription = "Mở",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -231,14 +234,14 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(TraySpace.lg),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = if (uiState.hasStoragePermission) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
                         contentDescription = null,
                         tint = if (uiState.hasStoragePermission) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(end = 12.dp)
+                        modifier = Modifier.padding(end = TraySpace.md)
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -257,9 +260,9 @@ fun SettingsScreen(
                     }
 
                     if (!uiState.hasStoragePermission) {
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(TraySpace.sm))
                         Button(
-                            shape = RoundedCornerShape(12.dp),
+                            shape = MaterialTheme.shapes.small,
                             onClick = {
                                 try {
                                     context.startActivity(storageManager.getRequestStoragePermissionIntent())
@@ -281,10 +284,10 @@ fun SettingsScreen(
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(modifier = Modifier.padding(TraySpace.lg), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Sync, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(TraySpace.sm))
                         Text(
                             text = "Đường dẫn & Syncthing",
                             style = MaterialTheme.typography.titleMedium,
@@ -298,7 +301,7 @@ fun SettingsScreen(
                         onValueChange = { notesRootDir = it },
                         label = { Text("Thư mục Note chính") },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = MaterialTheme.shapes.small,
                         trailingIcon = {
                             IconButton(onClick = { notesRootFolderLauncher.launch(null) }) {
                                 Icon(Icons.Rounded.FolderOpen, contentDescription = "Duyệt thư mục", tint = MaterialTheme.colorScheme.primary)
@@ -312,7 +315,7 @@ fun SettingsScreen(
                         onValueChange = { dailyDir = it },
                         label = { Text("Thư mục Daily") },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = MaterialTheme.shapes.small,
                         trailingIcon = {
                             IconButton(onClick = { dailyFolderLauncher.launch(null) }) {
                                 Icon(Icons.Rounded.FolderOpen, contentDescription = "Duyệt thư mục", tint = MaterialTheme.colorScheme.primary)
@@ -326,10 +329,10 @@ fun SettingsScreen(
                         onValueChange = { deadlineFile = it },
                         label = { Text("Tệp Deadline") },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = MaterialTheme.shapes.small,
                         trailingIcon = {
                             IconButton(onClick = { deadlineFileLauncher.launch(arrayOf("text/markdown", "text/plain", "*/*")) }) {
-                                Icon(Icons.Rounded.InsertDriveFile, contentDescription = "Chọn tệp", tint = MaterialTheme.colorScheme.primary)
+                                Icon(Icons.AutoMirrored.Rounded.InsertDriveFile, contentDescription = "Chọn tệp", tint = MaterialTheme.colorScheme.primary)
                             }
                         }
                     )
@@ -340,25 +343,25 @@ fun SettingsScreen(
                         onValueChange = { calendarFile = it },
                         label = { Text("Tệp Lịch biểu (calendar.json)") },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = MaterialTheme.shapes.small,
                         trailingIcon = {
                             IconButton(onClick = { calendarFileLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }) {
-                                Icon(Icons.Rounded.InsertDriveFile, contentDescription = "Chọn tệp", tint = MaterialTheme.colorScheme.primary)
+                                Icon(Icons.AutoMirrored.Rounded.InsertDriveFile, contentDescription = "Chọn tệp", tint = MaterialTheme.colorScheme.primary)
                             }
                         }
                     )
 
                     // Action Buttons (Save & Reset)
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(TraySpace.sm)
                     ) {
                         OutlinedButton(
                             onClick = {
                                 viewModel.resetToDefaults()
                                 Toast.makeText(context, "Đã đặt lại đường dẫn mặc định", Toast.LENGTH_SHORT).show()
                             },
-                            shape = RoundedCornerShape(14.dp),
+                            shape = MaterialTheme.shapes.small,
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -376,7 +379,7 @@ fun SettingsScreen(
                                 )
                                 Toast.makeText(context, "Đã lưu cài đặt", Toast.LENGTH_SHORT).show()
                             },
-                            shape = RoundedCornerShape(14.dp),
+                            shape = MaterialTheme.shapes.small,
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -397,7 +400,8 @@ fun SettingsScreen(
         ) {
             NotesListScreen(
                 storageManager = storageManager,
-                onClose = { showFilesDialog = false }
+                onClose = { showFilesDialog = false },
+                modifier = Modifier.safeDrawingPadding().imePadding()
             )
         }
     }

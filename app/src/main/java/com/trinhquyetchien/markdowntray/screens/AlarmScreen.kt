@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.trinhquyetchien.markdowntray.screens
 
 import android.app.AlarmManager
@@ -16,27 +18,29 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.AlarmOff
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Info
@@ -56,7 +60,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -72,18 +75,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.trinhquyetchien.markdowntray.alarm.CalendarAlarmScheduler
 import com.trinhquyetchien.markdowntray.data.CalendarEvent
 import com.trinhquyetchien.markdowntray.data.StandaloneAlarm
 import com.trinhquyetchien.markdowntray.data.StorageManager
+import com.trinhquyetchien.markdowntray.ui.components.TrayDialog
+import com.trinhquyetchien.markdowntray.ui.components.TrayEmptyState
+import com.trinhquyetchien.markdowntray.ui.components.TrayTopBar
+import com.trinhquyetchien.markdowntray.ui.theme.TraySize
+import com.trinhquyetchien.markdowntray.ui.theme.TraySpace
 import com.trinhquyetchien.markdowntray.viewmodel.AppViewModelFactory
 import com.trinhquyetchien.markdowntray.viewmodel.CalendarViewModel
 import java.text.SimpleDateFormat
@@ -166,10 +176,10 @@ fun AlarmScreen(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
-            TopAppBar(
+            TrayTopBar(
                 title = {
                     Column {
-                        Text(text = "Báo thức", style = MaterialTheme.typography.titleLarge)
+                        Text(text = "Báo thức", style = MaterialTheme.typography.headlineMedium)
                         Text(
                             text = if (totalAlarmCount == 0) "Sẵn sàng cho lịch nhắc của bạn" else "$totalAlarmCount lịch nhắc đang được quản lý",
                             style = MaterialTheme.typography.labelSmall,
@@ -182,7 +192,7 @@ fun AlarmScreen(
                         Surface(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.padding(end = 12.dp)
+                            modifier = Modifier.padding(end = TraySpace.md)
                         ) {
                             Text(
                                 text = "$activeAlarmCount",
@@ -194,7 +204,7 @@ fun AlarmScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    containerColor = MaterialTheme.colorScheme.background
                 )
             )
         },
@@ -209,20 +219,16 @@ fun AlarmScreen(
             }
         }
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(innerPadding),
+            contentPadding = PaddingValues(start = TraySpace.lg, end = TraySpace.lg, top = TraySpace.sm, bottom = TraySize.listBottom),
+            verticalArrangement = Arrangement.spacedBy(TraySpace.md)
         ) {
-            AlarmSummaryCard(
-                activeAlarmCount = activeAlarmCount,
-                standaloneCount = standaloneAlarms.count { it.isEnabled },
-                calendarCount = calendarAlarmEvents.size,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-            )
-
+            item {
+                AlarmSummaryCard(activeAlarmCount, standaloneAlarms.count { it.isEnabled }, calendarAlarmEvents.size)
+            }
             if (!exactAlarmAllowed || !notificationsEnabled) {
-                AlarmPermissionCard(
+                item { AlarmPermissionCard(
                     exactAlarmAllowed = exactAlarmAllowed,
                     notificationsEnabled = notificationsEnabled,
                     onOpenExactAlarmSettings = {
@@ -238,67 +244,17 @@ fun AlarmScreen(
                             notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                         }
                     },
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
+                    modifier = Modifier
+                ) }
             }
 
             if (standaloneAlarms.isEmpty() && calendarAlarmEvents.isEmpty()) {
-                // Empty state đẹp mắt
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(24.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                            modifier = Modifier.size(80.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Rounded.AlarmOff,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(40.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = "Chưa có báo thức nào",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "Nhấn nút + bên dưới để tạo báo thức độc lập, hoặc bật báo thức cho các sự kiện trong Lịch",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                        )
-                        Spacer(modifier = Modifier.height(18.dp))
-                        OutlinedButton(
-                            onClick = { showNewStandaloneAlarmDialog = true },
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Thêm báo thức mới")
-                        }
-                    }
+                item {
+                    TrayEmptyState(Icons.Rounded.AlarmOff, "Chưa có báo thức",
+                        "Đặt giờ nhắc riêng hoặc bật báo thức cho một lịch hẹn.",
+                        action = { OutlinedButton(onClick = { showNewStandaloneAlarmDialog = true }) { Text("Thêm báo thức") } })
                 }
             } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
                     // 1. Mục Báo thức Độc Lập
                     if (standaloneAlarms.isNotEmpty()) {
                         item {
@@ -307,7 +263,7 @@ fun AlarmScreen(
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+                                modifier = Modifier.padding(top = TraySpace.xs, bottom = 2.dp)
                             )
                         }
 
@@ -336,7 +292,7 @@ fun AlarmScreen(
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+                                modifier = Modifier.padding(top = TraySpace.xs, bottom = 2.dp)
                             )
                         }
 
@@ -356,7 +312,6 @@ fun AlarmScreen(
                             )
                         }
                     }
-                }
             }
         }
     }
@@ -429,52 +384,11 @@ private fun AlarmSummaryCard(
     calendarCount: Int,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.primaryContainer,
-        tonalElevation = 2.dp
-    ) {
-        Row(
-            modifier = Modifier.padding(18.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(
-                modifier = Modifier.size(52.dp),
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.Alarm,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = if (activeAlarmCount == 0) "Chưa có chuông đang bật" else "$activeAlarmCount chuông đang bật",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-                Spacer(modifier = Modifier.height(3.dp))
-                Text(
-                    text = "$standaloneCount báo thức cố định  •  $calendarCount từ lịch",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
-                )
-            }
-            Icon(
-                imageVector = if (activeAlarmCount > 0) Icons.Rounded.CheckCircle else Icons.Rounded.Info,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
-                modifier = Modifier.size(24.dp)
-            )
-        }
+    Column(modifier.fillMaxWidth().padding(vertical = TraySpace.sm), verticalArrangement = Arrangement.spacedBy(TraySpace.xs)) {
+        Text(if (activeAlarmCount == 0) "Sẵn sàng cho ngày mới" else "$activeAlarmCount báo thức đang bật",
+            style = MaterialTheme.typography.titleMedium)
+        Text("$standaloneCount cố định · $calendarCount từ lịch", style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -490,7 +404,7 @@ private fun AlarmPermissionCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(bottom = 4.dp),
+            .padding(bottom = TraySpace.xs),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.78f),
         border = androidx.compose.foundation.BorderStroke(
@@ -506,7 +420,7 @@ private fun AlarmPermissionCard(
                     tint = MaterialTheme.colorScheme.onTertiaryContainer,
                     modifier = Modifier.size(20.dp)
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(TraySpace.sm))
                 Text(
                     text = "Cần hoàn tất quyền báo thức",
                     style = MaterialTheme.typography.titleSmall,
@@ -521,17 +435,17 @@ private fun AlarmPermissionCard(
                 color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.82f)
             )
             Spacer(modifier = Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(TraySpace.sm)) {
                 if (missingExactAlarm) {
                     OutlinedButton(onClick = onOpenExactAlarmSettings) {
-                        Icon(Icons.Rounded.Alarm, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.Alarm, contentDescription = null, modifier = Modifier.size(TraySpace.lg))
                         Spacer(modifier = Modifier.width(5.dp))
                         Text("Cho phép báo đúng giờ")
                     }
                 }
                 if (!notificationsEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     OutlinedButton(onClick = onRequestNotifications) {
-                        Icon(Icons.Rounded.Notifications, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.Notifications, contentDescription = null, modifier = Modifier.size(TraySpace.lg))
                         Spacer(modifier = Modifier.width(5.dp))
                         Text("Bật thông báo")
                     }
@@ -579,39 +493,21 @@ private fun StandaloneAlarmItemCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = TraySpace.lg, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Icon chuông nổi bật
-            Surface(
-                shape = CircleShape,
-                color = if (alarm.isEnabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                modifier = Modifier.size(44.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.Alarm,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                        tint = if (alarm.isEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.width(14.dp))
-
             Column(modifier = Modifier.weight(1f)) {
                 // Giờ và phút
                 Text(
                     text = timeFormatted,
-                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                    color = if (alarm.isEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+                    style = MaterialTheme.typography.displayLarge,
+                    color = if (alarm.isEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 Spacer(modifier = Modifier.height(2.dp))
 
                 // Nhãn và ngày lặp
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(verticalArrangement = Arrangement.spacedBy(TraySpace.xs)) {
                     if (alarm.title.isNotBlank()) {
                         Text(
                             text = alarm.title,
@@ -621,11 +517,7 @@ private fun StandaloneAlarmItemCard(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Text(
-                            text = "  •  ",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+
                     }
 
                     Text(
@@ -636,9 +528,10 @@ private fun StandaloneAlarmItemCard(
                 }
             }
 
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(TraySpace.sm))
 
             Switch(
+                modifier = Modifier.semantics { contentDescription = "Báo thức $timeFormatted" },
                 checked = alarm.isEnabled,
                 onCheckedChange = onToggleAlarm,
                 colors = SwitchDefaults.colors(
@@ -712,13 +605,13 @@ private fun CalendarAlarmItemCard(
             // Thanh màu bên trái
             Box(
                 modifier = Modifier
-                    .width(4.dp)
-                    .height(48.dp)
+                    .width(TraySpace.xs)
+                    .height(TraySize.touch)
                     .clip(RoundedCornerShape(2.dp))
                     .background(evColor)
             )
 
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(TraySpace.md))
 
             Column(modifier = Modifier.weight(1f)) {
                 // Nhãn [Lịch] + Tiêu đề task
@@ -728,7 +621,7 @@ private fun CalendarAlarmItemCard(
                         color = MaterialTheme.colorScheme.primaryContainer
                     ) {
                         Text(
-                            text = "[Lịch]",
+                            text = "Lịch",
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -745,7 +638,7 @@ private fun CalendarAlarmItemCard(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(TraySpace.xs))
 
                 // Ngày và Giờ
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -755,7 +648,7 @@ private fun CalendarAlarmItemCard(
                         modifier = Modifier.size(14.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
+                    Spacer(modifier = Modifier.width(TraySpace.xs))
                     Text(
                         text = "$timeDisplay  •  $dateDisplay",
                         style = MaterialTheme.typography.bodySmall,
@@ -763,7 +656,7 @@ private fun CalendarAlarmItemCard(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(TraySpace.xs))
 
                 // Thời gian nhắc trước
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -772,8 +665,8 @@ private fun CalendarAlarmItemCard(
                         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
                     ) {
                         Text(
-                            text = "⏰ $leadText",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            text = leadText,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.secondary,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -788,7 +681,7 @@ private fun CalendarAlarmItemCard(
                         ) {
                             Text(
                                 text = "Lặp tuần",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
@@ -797,9 +690,10 @@ private fun CalendarAlarmItemCard(
                 }
             }
 
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(TraySpace.sm))
 
             Switch(
+                modifier = Modifier.semantics { contentDescription = "Báo thức ${event.title}" },
                 checked = event.alarmEnabled,
                 onCheckedChange = onToggleAlarm,
                 colors = SwitchDefaults.colors(
@@ -842,196 +736,181 @@ private fun StandaloneAlarmDialog(
         Pair(0, "CN")
     )
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
+    TrayDialog(onDismiss = onDismiss) {
+        // Header
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (existingAlarm == null) "Thêm báo thức mới" else "Chỉnh sửa báo thức",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = onDismiss, modifier = Modifier.size(TraySize.touch)) {
+                Icon(Icons.Rounded.Close, contentDescription = "Đóng", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(TraySpace.lg))
+
+        // Time display & TimePicker trigger
         Surface(
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
             modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .clip(RoundedCornerShape(20.dp)),
-            color = MaterialTheme.colorScheme.surface,
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.medium)
+                .clickable {
+                    TimePickerDialog(context, { _, h, m ->
+                        hour = h
+                        minute = m
+                    }, hour, minute, true).show()
+                }
         ) {
             Column(
                 modifier = Modifier
-                    .padding(20.dp)
-                    .verticalScroll(rememberScrollState())
+                    .fillMaxWidth()
+                    .padding(vertical = 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Header
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (existingAlarm == null) "Thêm báo thức mới" else "Chỉnh sửa báo thức",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Đóng", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Time display & TimePicker trigger
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable {
-                            TimePickerDialog(context, { _, h, m ->
-                                hour = h
-                                minute = m
-                            }, hour, minute, true).show()
-                        }
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 18.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = String.format(Locale.getDefault(), "%02d:%02d", hour, minute),
-                            style = MaterialTheme.typography.displayMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Chạm để đổi giờ",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Title Input
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text("Tên báo thức / Ghi chú") },
-                    placeholder = { Text("Ví dụ: Dậy tập thể dục, Uống thuốc...") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp)
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Repeat Days Chips
                 Text(
-                    text = "Lặp lại các ngày:",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    text = String.format(Locale.getDefault(), "%02d:%02d", hour, minute),
+                    style = MaterialTheme.typography.displayMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(TraySpace.xs))
+                Text(
+                    text = "Chạm để đổi giờ",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    daysOfWeek.forEach { (dayInt, label) ->
-                        val isSelected = repeatDays.contains(dayInt)
-                        Surface(
-                            shape = CircleShape,
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .clickable {
-                                    if (isSelected) repeatDays.remove(dayInt) else repeatDays.add(dayInt)
-                                }
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
+        Spacer(modifier = Modifier.height(TraySpace.lg))
 
-                Spacer(modifier = Modifier.height(16.dp))
+        // Title Input
+        OutlinedTextField(
+            value = title,
+            onValueChange = { title = it },
+            label = { Text("Tên báo thức / Ghi chú") },
+            placeholder = { Text("Ví dụ: Dậy tập thể dục, Uống thuốc...") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            shape = MaterialTheme.shapes.small
+        )
 
-                // Enabled switch
+        Spacer(modifier = Modifier.height(TraySpace.lg))
+
+        // Repeat Days Chips
+        Text(
+            text = "Lặp lại các ngày:",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(TraySpace.sm))
+
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(TraySpace.xs),
+            verticalArrangement = Arrangement.spacedBy(TraySpace.xs)
+        ) {
+            daysOfWeek.forEach { (dayInt, label) ->
+                val isSelected = repeatDays.contains(dayInt)
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Bật báo thức",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Switch(
-                            checked = isEnabled,
-                            onCheckedChange = { isEnabled = it },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                                checkedTrackColor = MaterialTheme.colorScheme.primary
-                            )
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // Action buttons
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (onDelete != null) {
-                        IconButton(onClick = onDelete) {
-                            Icon(Icons.Rounded.Delete, contentDescription = "Xóa", tint = MaterialTheme.colorScheme.error)
+                    shape = CircleShape,
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                    modifier = Modifier
+                        .size(TraySize.touch)
+                        .clip(CircleShape)
+                        .toggleable(value = isSelected, role = Role.Checkbox) { checked ->
+                            if (checked) repeatDays.add(dayInt) else repeatDays.remove(dayInt)
                         }
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
-
-                    TextButton(onClick = onDismiss) {
-                        Text("Hủy")
-                    }
-
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    Button(
-                        onClick = {
-                            val alarm = StandaloneAlarm(
-                                id = existingAlarm?.id ?: java.util.UUID.randomUUID().toString(),
-                                title = title.trim(),
-                                hour = hour,
-                                minute = minute,
-                                repeatDays = repeatDays.toList(),
-                                isEnabled = isEnabled
-                            )
-                            onSave(alarm)
-                        },
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text("Lưu báo thức", fontWeight = FontWeight.Bold)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(TraySpace.lg))
+
+        // Enabled switch
+        Surface(
+            shape = MaterialTheme.shapes.small,
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Bật báo thức",
+                        modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Switch(
+                    checked = isEnabled,
+                    onCheckedChange = { isEnabled = it },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                        checkedTrackColor = MaterialTheme.colorScheme.primary
+                    )
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(TraySpace.xl))
+
+        // Action buttons
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(TraySpace.sm, Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(TraySpace.sm)
+        ) {
+            if (onDelete != null) {
+                IconButton(onClick = onDelete) {
+                    Icon(Icons.Rounded.Delete, contentDescription = "Xóa", tint = MaterialTheme.colorScheme.error)
+                }
+            }
+
+            TextButton(onClick = onDismiss) {
+                Text("Hủy")
+            }
+
+            Spacer(modifier = Modifier.width(TraySpace.sm))
+
+            Button(
+                onClick = {
+                    val alarm = StandaloneAlarm(
+                        id = existingAlarm?.id ?: java.util.UUID.randomUUID().toString(),
+                        title = title.trim(),
+                        hour = hour,
+                        minute = minute,
+                        repeatDays = repeatDays.toList(),
+                        isEnabled = isEnabled
+                    )
+                    onSave(alarm)
+                },
+                shape = MaterialTheme.shapes.small
+            ) {
+                Text("Lưu báo thức", fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -1058,155 +937,139 @@ private fun CalendarAlarmDetailDialog(
         Pair(60, "Trước 1h")
     )
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .clip(RoundedCornerShape(20.dp)),
-            color = MaterialTheme.colorScheme.surface,
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    TrayDialog(onDismiss = onDismiss) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(
-                modifier = Modifier
-                    .padding(20.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
+            Text(
+                text = "Báo thức Lịch công việc",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = onDismiss, modifier = Modifier.size(TraySize.touch)) {
+                Icon(Icons.Rounded.Close, contentDescription = "Đóng", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        Text(
+            text = event.title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+
+        if (event.note.isNotBlank()) {
+            Spacer(modifier = Modifier.height(TraySpace.xs))
+            Text(
+                text = event.note,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Spacer(modifier = Modifier.height(TraySpace.lg))
+
+        Surface(
+            shape = MaterialTheme.shapes.small,
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(14.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Báo thức Lịch công việc",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
+                        text = "Bật chuông báo thức",
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold
                     )
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Đóng", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                    Switch(
+                        checked = alarmEnabled,
+                        onCheckedChange = { alarmEnabled = it },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                            checkedTrackColor = MaterialTheme.colorScheme.primary
+                        )
+                    )
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Text(
-                    text = event.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-
-                if (event.note.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(4.dp))
+                if (alarmEnabled) {
+                    Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = event.note,
-                        style = MaterialTheme.typography.bodySmall,
+                        text = "Nhắc trước khi bắt đầu:",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "Bật chuông báo thức",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Switch(
-                                checked = alarmEnabled,
-                                onCheckedChange = { alarmEnabled = it },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary
-                                )
-                            )
-                        }
-
-                        if (alarmEnabled) {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = "Nhắc trước khi bắt đầu:",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        alarmLeadOptions.forEach { (mins, label) ->
+                            val isSelected = alarmLeadMinutes == mins
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                                border = androidx.compose.foundation.BorderStroke(
+                                    1.dp,
+                                    if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                ),
+                                modifier = Modifier.heightIn(min = TraySize.touch).selectable(selected = isSelected, role = Role.RadioButton) { alarmLeadMinutes = mins }
                             ) {
-                                alarmLeadOptions.forEach { (mins, label) ->
-                                    val isSelected = alarmLeadMinutes == mins
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                                        border = androidx.compose.foundation.BorderStroke(
-                                            1.dp,
-                                            if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                                        ),
-                                        modifier = Modifier.clickable { alarmLeadMinutes = mins }
-                                    ) {
-                                        Text(
-                                            text = label,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                        )
-                                    }
-                                }
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
                             }
                         }
                     }
                 }
+            }
+        }
 
-                Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(TraySpace.xl))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onDelete) {
-                        Icon(Icons.Rounded.Delete, contentDescription = "Xóa công việc", tint = MaterialTheme.colorScheme.error)
-                    }
-                    Spacer(modifier = Modifier.weight(1f))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(TraySpace.sm, Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(TraySpace.sm)
+        ) {
+            IconButton(onClick = onDelete) {
+                Icon(Icons.Rounded.Delete, contentDescription = "Xóa công việc", tint = MaterialTheme.colorScheme.error)
+            }
 
-                    TextButton(onClick = onDismiss) {
-                        Text("Đóng")
-                    }
+            TextButton(onClick = onDismiss) {
+                Text("Đóng")
+            }
 
-                    Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(TraySpace.sm))
 
-                    Button(
-                        onClick = {
-                            val updated = event.copy(
-                                alarmEnabled = alarmEnabled,
-                                alarmLeadMinutes = alarmLeadMinutes
-                            )
-                            onSave(updated)
-                        },
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text("Lưu", fontWeight = FontWeight.Bold)
-                    }
-                }
+            Button(
+                onClick = {
+                    val updated = event.copy(
+                        alarmEnabled = alarmEnabled,
+                        alarmLeadMinutes = alarmLeadMinutes
+                    )
+                    onSave(updated)
+                },
+                shape = MaterialTheme.shapes.small
+            ) {
+                Text("Lưu", fontWeight = FontWeight.Bold)
             }
         }
     }

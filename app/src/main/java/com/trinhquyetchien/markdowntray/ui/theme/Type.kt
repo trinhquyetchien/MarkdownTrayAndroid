@@ -39,8 +39,8 @@ val Typography = Typography(
     headlineLarge = TextStyle(
         fontFamily = BeVietnamPro,
         fontWeight = FontWeight.Bold,
-        fontSize = 22.sp,
-        lineHeight = 28.sp
+        fontSize = 28.sp,
+        lineHeight = 36.sp
     ),
     headlineMedium = TextStyle(
         fontFamily = BeVietnamPro,
@@ -79,8 +79,8 @@ val Typography = Typography(
     bodyLarge = TextStyle(
         fontFamily = BeVietnamPro,
         fontWeight = FontWeight.Normal,
-        fontSize = 15.sp,
-        lineHeight = 22.sp,
+        fontSize = 16.sp,
+        lineHeight = 24.sp,
         letterSpacing = 0.2.sp
     ),
     bodyMedium = TextStyle(

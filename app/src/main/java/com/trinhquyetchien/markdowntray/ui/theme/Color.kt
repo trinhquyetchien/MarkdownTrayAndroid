@@ -2,17 +2,15 @@ package com.trinhquyetchien.markdowntray.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// MarkdownTray uses a cool slate canvas with an emerald action accent. The
-// palette is deliberately kept in one place so individual screens do not
-// need to invent their own near-duplicate colors.
-val EmeraldPrimaryLight = Color(0xFF087F75)
+// Warm paper, deep ink, and a restrained botanical teal. Shared by all screens.
+val EmeraldPrimaryLight = Color(0xFF176B63)
 val EmeraldOnPrimaryLight = Color(0xFFFFFFFF)
-val EmeraldContainerLight = Color(0xFFB8F0E7)
-val EmeraldOnContainerLight = Color(0xFF064E48)
-val EmeraldPrimaryDark = Color(0xFF5ADAC8)
-val EmeraldOnPrimaryDark = Color(0xFF003731)
-val EmeraldContainerDark = Color(0xFF07534C)
-val EmeraldOnContainerDark = Color(0xFF9EF2E5)
+val EmeraldContainerLight = Color(0xFFDCECE5)
+val EmeraldOnContainerLight = Color(0xFF183F39)
+val EmeraldPrimaryDark = Color(0xFF9DD4C7)
+val EmeraldOnPrimaryDark = Color(0xFF07382F)
+val EmeraldContainerDark = Color(0xFF234D44)
+val EmeraldOnContainerDark = Color(0xFFC5EDE1)
 
 val SlateSecondaryLight = Color(0xFF52636A)
 val SlateOnSecondaryLight = Color(0xFFFFFFFF)
@@ -41,21 +39,21 @@ val OnErrorDark = Color(0xFF690005)
 val ErrorContainerDark = Color(0xFF93000A)
 val OnErrorContainerDark = Color(0xFFFFDAD6)
 
-val PureSurfaceLight = Color(0xFFFBFCFD)
-val PureBackgroundLight = Color(0xFFF3F7F8)
+val PureSurfaceLight = Color(0xFFFFFEFA)
+val PureBackgroundLight = Color(0xFFF7F7F2)
 val PureCardLight = Color(0xFFFFFFFF)
-val PureBorderLight = Color(0xFFD9E2E4)
-val TextPrimaryLight = Color(0xFF172023)
-val TextSecondaryLight = Color(0xFF526166)
-val TextMutedLight = Color(0xFF6C7A7F)
+val PureBorderLight = Color(0xFFD8DED7)
+val TextPrimaryLight = Color(0xFF20352F)
+val TextSecondaryLight = Color(0xFF4D5B54)
+val TextMutedLight = Color(0xFF64716A)
 
-val PureSurfaceDark = Color(0xFF0F1516)
-val PureBackgroundDark = Color(0xFF0A1011)
-val PureCardDark = Color(0xFF1A2223)
-val PureBorderDark = Color(0xFF3B494B)
-val TextPrimaryDark = Color(0xFFE0E8E9)
-val TextSecondaryDark = Color(0xFFB9C8CA)
-val TextMutedDark = Color(0xFF9AA9AB)
+val PureSurfaceDark = Color(0xFF141D19)
+val PureBackgroundDark = Color(0xFF101713)
+val PureCardDark = Color(0xFF1C2721)
+val PureBorderDark = Color(0xFF3D4B42)
+val TextPrimaryDark = Color(0xFFE4EBE4)
+val TextSecondaryDark = Color(0xFFB9C8BE)
+val TextMutedDark = Color(0xFFA2B4A7)
 
 val StatusGreen = Color(0xFF238636)
 val StatusOrange = Color(0xFFB86E00)

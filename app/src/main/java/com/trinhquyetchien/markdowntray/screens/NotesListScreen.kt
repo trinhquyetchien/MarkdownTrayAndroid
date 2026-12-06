@@ -10,9 +10,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,7 +21,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
@@ -32,7 +32,6 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderSpecial
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -50,7 +49,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -70,6 +68,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.trinhquyetchien.markdowntray.data.StorageManager
+import com.trinhquyetchien.markdowntray.ui.components.TrayEmptyState
+import com.trinhquyetchien.markdowntray.ui.components.TrayTopBar
+import com.trinhquyetchien.markdowntray.ui.theme.TraySize
+import com.trinhquyetchien.markdowntray.ui.theme.TraySpace
 import com.trinhquyetchien.markdowntray.viewmodel.AppViewModelFactory
 import com.trinhquyetchien.markdowntray.viewmodel.NotesListViewModel
 import java.io.File
@@ -99,11 +101,11 @@ fun NotesListScreen(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
-            TopAppBar(
+            TrayTopBar(
                 title = {
                     Column {
                         Text(
-                            text = if (uiState.currentFolder.absolutePath == uiState.rootFolder.absolutePath) "Thư mục Note chính"
+                            text = if (uiState.currentFolder.absolutePath == uiState.rootFolder.absolutePath) "Thư viện"
                             else uiState.currentFolder.name,
                             style = MaterialTheme.typography.titleLarge
                         )
@@ -146,7 +148,7 @@ fun NotesListScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    containerColor = MaterialTheme.colorScheme.background
                 )
             )
         },
@@ -181,7 +183,7 @@ fun NotesListScreen(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                    .padding(horizontal = TraySpace.lg, vertical = 6.dp),
                 shape = MaterialTheme.shapes.medium,
                 singleLine = true,
                 colors = TextFieldDefaults.colors(
@@ -198,21 +200,21 @@ fun NotesListScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(horizontal = TraySpace.lg, vertical = TraySpace.xs),
+                    horizontalArrangement = Arrangement.spacedBy(TraySpace.sm)
                 ) {
                     // Chip thư mục gốc
                     val isRoot = uiState.currentFolder.absolutePath == uiState.rootFolder.absolutePath
                     AssistChip(
                         onClick = { viewModel.navigateToFolder(uiState.rootFolder) },
                         label = { Text("Tất cả", fontWeight = if (isRoot) FontWeight.Bold else FontWeight.Normal) },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = MaterialTheme.shapes.small,
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Rounded.FolderSpecial,
                                 contentDescription = null,
                                 tint = if (isRoot) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(TraySpace.lg)
                             )
                         },
                         colors = AssistChipDefaults.assistChipColors(
@@ -230,13 +232,13 @@ fun NotesListScreen(
                         AssistChip(
                             onClick = { viewModel.navigateToFolder(dir) },
                             label = { Text(dir.name, fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal) },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = MaterialTheme.shapes.small,
                             leadingIcon = {
                                 Icon(
                                     imageVector = Icons.Rounded.Folder,
                                     contentDescription = null,
                                     tint = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(TraySpace.lg)
                                 )
                             },
                             colors = AssistChipDefaults.assistChipColors(
@@ -256,32 +258,14 @@ fun NotesListScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                contentPadding = PaddingValues(start = TraySpace.lg, end = TraySpace.lg, top = TraySpace.sm, bottom = TraySize.listBottom),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 if (uiState.filesAndDirs.isEmpty()) {
                     item {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 40.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Folder,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(44.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = if (uiState.searchQuery.isEmpty()) "Thư mục trống" else "Không tìm thấy kết quả phù hợp",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
+                        TrayEmptyState(Icons.Rounded.Folder,
+                            if (uiState.searchQuery.isEmpty()) "Thư mục trống" else "Không tìm thấy ghi chú",
+                            if (uiState.searchQuery.isEmpty()) "Chạm + để tạo ghi chú đầu tiên." else "Thử một tên khác hoặc xóa bộ lọc tìm kiếm.")
                     }
                 } else {
                     items(uiState.filesAndDirs, key = { it.absolutePath }) { file ->
@@ -312,8 +296,9 @@ fun NotesListScreen(
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
             Scaffold(
+                modifier = Modifier.imePadding(),
                 topBar = {
-                    TopAppBar(
+                    TrayTopBar(
                         title = {
                             Text(file.nameWithoutExtension, style = MaterialTheme.typography.titleMedium)
                         },
@@ -323,7 +308,7 @@ fun NotesListScreen(
                             }
                         },
                         colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer
+                            containerColor = MaterialTheme.colorScheme.background
                         )
                     )
                 }
@@ -356,7 +341,7 @@ fun NotesListScreen(
                     },
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(dialogPadding)
+                        .padding(dialogPadding).consumeWindowInsets(dialogPadding)
                 )
             }
         }
@@ -368,7 +353,7 @@ fun NotesListScreen(
         AlertDialog(
             onDismissRequest = { viewModel.setShowNewFileDialog(false) },
             title = { Text("Tạo ghi chú mới", fontWeight = FontWeight.SemiBold) },
-            shape = RoundedCornerShape(20.dp),
+            shape = MaterialTheme.shapes.large,
             text = {
                 OutlinedTextField(
                     value = noteTitle,
@@ -376,7 +361,7 @@ fun NotesListScreen(
                     label = { Text("Tên ghi chú") },
                     placeholder = { Text("Ví dụ: KeHoachTuan") },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = MaterialTheme.shapes.small,
                     singleLine = true
                 )
             },
@@ -409,7 +394,7 @@ fun NotesListScreen(
         AlertDialog(
             onDismissRequest = { viewModel.setShowNewFolderDialog(false) },
             title = { Text("Tạo thư mục mới", fontWeight = FontWeight.SemiBold) },
-            shape = RoundedCornerShape(20.dp),
+            shape = MaterialTheme.shapes.large,
             text = {
                 OutlinedTextField(
                     value = folderName,
@@ -417,7 +402,7 @@ fun NotesListScreen(
                     label = { Text("Tên thư mục") },
                     placeholder = { Text("Ví dụ: ProjectA") },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = MaterialTheme.shapes.small,
                     singleLine = true
                 )
             },
@@ -453,14 +438,14 @@ fun NotesListScreen(
         AlertDialog(
             onDismissRequest = { viewModel.setTargetItemForRename(null) },
             title = { Text("Đổi tên", fontWeight = FontWeight.SemiBold) },
-            shape = RoundedCornerShape(20.dp),
+            shape = MaterialTheme.shapes.large,
             text = {
                 OutlinedTextField(
                     value = newName,
                     onValueChange = { newName = it },
                     label = { Text("Tên mới") },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = MaterialTheme.shapes.small,
                     singleLine = true
                 )
             },
@@ -494,7 +479,7 @@ fun NotesListScreen(
         val target = uiState.targetItemForDelete!!
         AlertDialog(
             onDismissRequest = { viewModel.setTargetItemForDelete(null) },
-            shape = RoundedCornerShape(20.dp),
+            shape = MaterialTheme.shapes.large,
             title = { Text("Xác nhận xóa?", fontWeight = FontWeight.SemiBold) },
             text = {
                 Text("Bạn có chắc muốn xóa \"${target.name}\"? Toàn bộ dữ liệu sẽ bị xóa khỏi bộ nhớ thiết bị.")
@@ -536,11 +521,10 @@ private fun FileOrFolderItem(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(MaterialTheme.shapes.medium)
             .clickable { onClick() },
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+        color = MaterialTheme.colorScheme.surface
     ) {
         Row(
             modifier = Modifier
@@ -564,7 +548,7 @@ private fun FileOrFolderItem(
                 }
             }
 
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(TraySpace.md))
 
             // Name & Info
             Column(modifier = Modifier.weight(1f)) {
@@ -585,17 +569,17 @@ private fun FileOrFolderItem(
                 Text(
                     text = subInfo,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
             // More Options Menu
             Box {
-                IconButton(onClick = { showMenu = true }, modifier = Modifier.size(48.dp)) {
+                IconButton(onClick = { showMenu = true }, modifier = Modifier.size(TraySize.touch)) {
                     Icon(
                         imageVector = Icons.Rounded.MoreVert,
                         contentDescription = "Tùy chọn",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 

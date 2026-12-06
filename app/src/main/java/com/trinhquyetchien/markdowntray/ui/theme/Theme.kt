@@ -32,6 +32,14 @@ private val DarkColorScheme = darkColorScheme(
     errorContainer = ErrorContainerDark,
     onErrorContainer = OnErrorContainerDark,
     surface = PureSurfaceDark,
+    surfaceDim = androidx.compose.ui.graphics.Color(0xFF101713),
+    surfaceContainerLowest = androidx.compose.ui.graphics.Color(0xFF0E1511),
+    surfaceContainerLow = androidx.compose.ui.graphics.Color(0xFF202C24),
+    surfaceContainer = androidx.compose.ui.graphics.Color(0xFF29352D),
+    surfaceContainerHigh = androidx.compose.ui.graphics.Color(0xFF334037),
+    surfaceBright = androidx.compose.ui.graphics.Color(0xFF3D4B42),
+    surfaceContainerHighest = androidx.compose.ui.graphics.Color(0xFF3D4B42),
+
     onSurface = TextPrimaryDark,
     surfaceVariant = PureCardDark,
     onSurfaceVariant = TextSecondaryDark,
@@ -59,6 +67,14 @@ private val LightColorScheme = lightColorScheme(
     errorContainer = ErrorContainerLight,
     onErrorContainer = OnErrorContainerLight,
     surface = PureSurfaceLight,
+    surfaceDim = androidx.compose.ui.graphics.Color(0xFFF7F7F2),
+    surfaceContainerLowest = androidx.compose.ui.graphics.Color(0xFFFFFFFF),
+    surfaceContainerLow = androidx.compose.ui.graphics.Color(0xFFE9EEE5),
+    surfaceContainer = androidx.compose.ui.graphics.Color(0xFFE3E9DF),
+    surfaceContainerHigh = androidx.compose.ui.graphics.Color(0xFFDCE3D8),
+    surfaceBright = androidx.compose.ui.graphics.Color(0xFFFFFFFF),
+    surfaceContainerHighest = androidx.compose.ui.graphics.Color(0xFFD8DED7),
+
     onSurface = TextPrimaryLight,
     surfaceVariant = PureCardLight,
     onSurfaceVariant = TextSecondaryLight,
@@ -71,9 +87,9 @@ private val LightColorScheme = lightColorScheme(
 private val MarkdownTrayShapes = Shapes(
     extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
     small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-    medium = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
-    large = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
-    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(32.dp)
+    medium = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+    large = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
 )
 
 @Composable
@@ -81,7 +97,7 @@ fun MarkdownTrayTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
-    // Explicit Emerald theme requested by user (not overwritten by dynamic system wallpaper color)
+    // Keep the reference palette stable across wallpaper changes.
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
 
     val view = LocalView.current

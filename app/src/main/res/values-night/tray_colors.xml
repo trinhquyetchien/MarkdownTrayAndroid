@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="tray_surface">#141D19</color>
+    <color name="tray_ink">#E4EBE4</color>
+    <color name="tray_muted">#B9C8BE</color>
+    <color name="tray_primary">#9DD4C7</color>
+    <color name="tray_container">#234D44</color>
+    <color name="tray_on_container">#C5EDE1</color>
+    <color name="tray_outline">#3D4B42</color>
+    <color name="tray_error">#FFB4AB</color>
+    <color name="tray_error_container">#93000A</color>
+    <color name="tray_on_error_container">#FFDAD6</color>
+</resources>
