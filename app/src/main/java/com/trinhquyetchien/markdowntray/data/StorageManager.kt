@@ -41,7 +41,8 @@ class DirectoryObserver(
             directory.mkdirs()
         }
         stop()
-        val mask = FileObserver.CLOSE_WRITE or FileObserver.CREATE or FileObserver.DELETE or FileObserver.MOVED_TO
+        val mask = FileObserver.CLOSE_WRITE or FileObserver.CREATE or FileObserver.DELETE or
+            FileObserver.MOVED_TO or FileObserver.MOVED_FROM
         observer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             object : FileObserver(directory, mask) {
                 override fun onEvent(event: Int, path: String?) {
@@ -86,6 +87,7 @@ class StorageManager(private val context: Context) {
         private const val KEY_ALARMS_FILE = "key_alarms_file"
         private const val KEY_NOTES_ROOT_DIR = "key_notes_root_dir"
         private const val KEY_CUSTOM_MENUS_JSON = "key_custom_menus_json"
+        private const val KEY_THEME_MODE = "key_theme_mode"
 
         val DEFAULT_STORAGE_ROOT: String = Environment.getExternalStorageDirectory().absolutePath
         val DEFAULT_NOTES_ROOT_DIR: String = "$DEFAULT_STORAGE_ROOT/Documents"
@@ -128,6 +130,12 @@ class StorageManager(private val context: Context) {
     var alarmsFilePath: String
         get() = prefs.getString(KEY_ALARMS_FILE, DEFAULT_ALARMS_FILE) ?: DEFAULT_ALARMS_FILE
         set(value) = prefs.edit().putString(KEY_ALARMS_FILE, value).apply()
+
+    var themeMode: ThemeMode
+        get() = runCatching {
+            ThemeMode.valueOf(prefs.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.name) ?: ThemeMode.SYSTEM.name)
+        }.getOrDefault(ThemeMode.SYSTEM)
+        set(value) = prefs.edit().putString(KEY_THEME_MODE, value.name).apply()
 
     fun getTodayDateString(): String {
         return SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())

@@ -125,4 +125,32 @@ class ReminderModelTest {
         )
         assertNull(planPast)
     }
+
+    @Test
+    fun intervalReminderStopsAtOrBeforeDueTime() {
+        val dueMs = 1_000_000_000L
+        val plan = CalendarAlarmScheduler.computeSchedulePlan(
+            dueTimeMs = dueMs,
+            nowMs = dueMs - 40 * 60_000L,
+            leadMinutes = 30,
+            intervalMinutes = 10,
+            repeatCount = 99, // Legacy count must not extend the due-time boundary.
+            untilDue = true
+        )!!
+        assertEquals(4, plan.totalAttempts)
+        val finalTrigger = plan.firstTriggerMs + (plan.totalAttempts - 1) * 10 * 60_000L
+        assertEquals(dueMs, finalTrigger)
+
+        val sparsePlan = CalendarAlarmScheduler.computeSchedulePlan(
+            dueTimeMs = dueMs,
+            nowMs = dueMs - 40 * 60_000L,
+            leadMinutes = 25,
+            intervalMinutes = 10,
+            repeatCount = 99,
+            untilDue = true
+        )!!
+        assertEquals(3, sparsePlan.totalAttempts)
+        assertEquals(dueMs - 5 * 60_000L,
+            sparsePlan.firstTriggerMs + (sparsePlan.totalAttempts - 1) * 10 * 60_000L)
+    }
 }

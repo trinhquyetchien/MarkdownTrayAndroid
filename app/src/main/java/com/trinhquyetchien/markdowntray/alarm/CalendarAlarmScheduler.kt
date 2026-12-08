@@ -10,6 +10,9 @@ import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.os.Build
 import com.trinhquyetchien.markdowntray.data.DeadlineReminderConfig
+import com.trinhquyetchien.markdowntray.data.CalendarEvent
+import com.trinhquyetchien.markdowntray.data.CalendarRepository
+import com.trinhquyetchien.markdowntray.data.CalendarUtils
 import com.trinhquyetchien.markdowntray.data.MarkdownNode
 import com.trinhquyetchien.markdowntray.data.MarkdownParser
 import com.trinhquyetchien.markdowntray.data.ReminderType
@@ -26,6 +29,24 @@ object CalendarAlarmScheduler {
     private const val CHANNEL_NAME = "Chuông Báo thức"
     private const val NOTIFICATION_CHANNEL_NAME = "Nhắc nhở công việc"
     private const val LOOKAHEAD_DAYS = 366
+    private const val ALARM_PREFS = "markdowntray_scheduled_alarms"
+    private const val REQUEST_CODES_KEY = "request_codes"
+    private const val SNOOZE_PREFIX = "snooze_"
+
+    fun snoozeUntil(context: Context, sourceKey: String): Long =
+        context.getSharedPreferences(ALARM_PREFS, Context.MODE_PRIVATE)
+            .getLong(SNOOZE_PREFIX + sourceKey, 0L)
+
+    fun setSnoozeUntil(context: Context, sourceKey: String, triggerMs: Long) {
+        context.getSharedPreferences(ALARM_PREFS, Context.MODE_PRIVATE)
+            .edit().putLong(SNOOZE_PREFIX + sourceKey, triggerMs).apply()
+    }
+
+    fun clearSnooze(context: Context, sourceKey: String?) {
+        if (sourceKey == null) return
+        context.getSharedPreferences(ALARM_PREFS, Context.MODE_PRIVATE)
+            .edit().remove(SNOOZE_PREFIX + sourceKey).apply()
+    }
 
     fun createNotificationChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -74,6 +95,11 @@ object CalendarAlarmScheduler {
     fun scheduleUpcomingAlarms(context: Context, storageManager: StorageManager) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
 
+        // The source files may already have removed an alarm. Keep the previously
+        // scheduled IDs independently so deleted alarms can still be cancelled.
+        val previousCodes = context.getSharedPreferences(ALARM_PREFS, Context.MODE_PRIVATE)
+            .getStringSet(REQUEST_CODES_KEY, emptySet()).orEmpty()
+        previousCodes.mapNotNull(String::toIntOrNull).forEach { cancelAlarm(context, alarmManager, it) }
         // Reconcile the alarms that belong to the current files before adding the
         // next occurrences. This prevents a disabled alarm from firing with an
         // old PendingIntent after the user edits it.
@@ -117,7 +143,9 @@ object CalendarAlarmScheduler {
 
                 if (!ev.optBoolean("alarmEnabled", false)) continue
 
-                val targetCal = findNextCalendarAlarm(ev, now) ?: continue
+                val sourceKey = "calendar:${ev.optString("id", "calendar_$i")}"
+                val snoozedMs = snoozeUntil(context, sourceKey).takeIf { it > now.timeInMillis }
+                val targetMs = snoozedMs ?: findNextCalendarAlarm(ev, now)?.timeInMillis ?: continue
                 val leadMinutes = ev.optInt("alarmLeadMinutes", 0)
                 val title = ev.optString("title", "Lịch biểu")
                 val note = ev.optString("note", "")
@@ -125,7 +153,12 @@ object CalendarAlarmScheduler {
                 val displayTitle = "[Lịch] $title$leadText"
                 val requestCode = requestCodeForCalendar(ev.optString("id", "calendar_$i"))
 
-                setAlarm(context, alarmManager, targetCal.timeInMillis, requestCode, displayTitle, note)
+                setAlarm(
+                    context, alarmManager, targetMs, requestCode, displayTitle, note,
+                    sourceKey = sourceKey,
+                    sourceRepeating = CalendarEvent.fromJsonObject(ev).repeatDays.isNotEmpty(),
+                    isSnooze = snoozedMs != null
+                )
             }
         } catch (e: Exception) {
             e.printStackTrace()
@@ -141,13 +174,9 @@ object CalendarAlarmScheduler {
         val hour = timeParts.getOrNull(0)?.toIntOrNull() ?: return null
         val minute = timeParts.getOrNull(1)?.toIntOrNull() ?: return null
         val leadMinutes = event.optInt("alarmLeadMinutes", 0)
-        val repeatDays = buildList {
-            event.optJSONArray("repeatDays")?.let { array ->
-                for (index in 0 until array.length()) add(array.optInt(index))
-            }
-        }
+        val calendarEvent = CalendarEvent.fromJsonObject(event)
 
-        if (repeatDays.isEmpty()) {
+        if (calendarEvent.repeatDays.isEmpty()) {
             val date = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).parse(anchorDate) ?: return null
             return Calendar.getInstance().apply {
                 time = date
@@ -159,21 +188,12 @@ object CalendarAlarmScheduler {
             }.takeIf { it.timeInMillis > now.timeInMillis }
         }
 
-        val untilDate = event.optString("untilDate")
-        val exceptionDates = buildSet {
-            event.optJSONArray("exceptionDates")?.let { array ->
-                for (index in 0 until array.length()) add(array.optString(index))
-            }
-        }
-
         for (offset in 0..LOOKAHEAD_DAYS) {
             val candidate = now.clone() as Calendar
             candidate.add(Calendar.DAY_OF_YEAR, offset)
             val candidateDate = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(candidate.time)
-            if (candidateDate < anchorDate) continue
-            if (untilDate.isNotEmpty() && candidateDate >= untilDate) break
-            if ((candidate.get(Calendar.DAY_OF_WEEK) - 1) !in repeatDays) continue
-            if (candidateDate in exceptionDates) continue
+            if (calendarEvent.untilDate != null && candidateDate >= calendarEvent.untilDate) break
+            if (!CalendarUtils.occursOnDate(calendarEvent, candidateDate, candidate.get(Calendar.DAY_OF_WEEK) - 1)) continue
 
             candidate.set(Calendar.HOUR_OF_DAY, hour)
             candidate.set(Calendar.MINUTE, minute)
@@ -228,18 +248,25 @@ object CalendarAlarmScheduler {
         val nowMs = now.timeInMillis
 
         for (alarm in standaloneAlarms) {
-            if (!alarm.isEnabled) continue
+            val sourceKey = "standalone:${alarm.id}"
+            if (!alarm.isEnabled) {
+                clearSnooze(context, sourceKey)
+                continue
+            }
 
             // Determine next trigger time
-            val nextCal = getNextAlarmCalendar(alarm, now)
-            val plan = computeSchedulePlan(
-                dueTimeMs = nextCal.timeInMillis,
-                nowMs = nowMs,
-                leadMinutes = alarm.leadMinutes,
-                intervalMinutes = alarm.reminderIntervalMinutes,
-                repeatCount = alarm.reminderCount,
-                untilDue = alarm.untilDue
-            ) ?: continue
+            val snoozedMs = snoozeUntil(context, sourceKey).takeIf { it > nowMs }
+            val plan = if (snoozedMs != null) ReminderSchedulePlan(snoozedMs, 1, 1) else {
+                val nextCal = getNextAlarmCalendar(alarm, now)
+                computeSchedulePlan(
+                    dueTimeMs = nextCal.timeInMillis,
+                    nowMs = nowMs,
+                    leadMinutes = alarm.leadMinutes,
+                    intervalMinutes = alarm.reminderIntervalMinutes,
+                    repeatCount = alarm.reminderCount,
+                    untilDue = alarm.untilDue
+                )
+            } ?: continue
 
             val title = if (alarm.title.isNotBlank()) alarm.title else "Báo thức"
             val requestCode = requestCodeForStandalone(alarm.id)
@@ -256,6 +283,9 @@ object CalendarAlarmScheduler {
                 note,
                 standaloneId = alarm.id,
                 standaloneRepeating = alarm.repeatDays.isNotEmpty(),
+                sourceKey = sourceKey,
+                sourceRepeating = alarm.repeatDays.isNotEmpty(),
+                isSnooze = snoozedMs != null,
                 reminderType = alarm.reminderType,
                 intervalMinutes = alarm.reminderIntervalMinutes,
                 repeatCount = plan.totalAttempts,
@@ -283,8 +313,11 @@ object CalendarAlarmScheduler {
         val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
 
         for (cfg in configs) {
-            if (!cfg.reminderEnabled) continue
-            if (cfg.taskKey !in uncheckedTasks) continue
+            val sourceKey = "deadline:${cfg.taskKey}"
+            if (!cfg.reminderEnabled || cfg.taskKey !in uncheckedTasks) {
+                clearSnooze(context, sourceKey)
+                continue
+            }
             val parsedDate = try {
                 dateFormat.parse(cfg.executionDate)
             } catch (_: Exception) {
@@ -299,14 +332,16 @@ object CalendarAlarmScheduler {
                 set(Calendar.MILLISECOND, 0)
             }
 
-            val plan = computeSchedulePlan(
-                dueTimeMs = targetCal.timeInMillis,
-                nowMs = nowMs,
-                leadMinutes = cfg.leadMinutes,
-                intervalMinutes = cfg.reminderIntervalMinutes,
-                repeatCount = cfg.reminderCount,
-                untilDue = cfg.untilDue
-            ) ?: continue
+            val snoozedMs = snoozeUntil(context, sourceKey).takeIf { it > nowMs }
+            val plan = if (snoozedMs != null) ReminderSchedulePlan(snoozedMs, 1, 1) else
+                computeSchedulePlan(
+                    dueTimeMs = targetCal.timeInMillis,
+                    nowMs = nowMs,
+                    leadMinutes = cfg.leadMinutes,
+                    intervalMinutes = cfg.reminderIntervalMinutes,
+                    repeatCount = cfg.reminderCount,
+                    untilDue = cfg.untilDue
+                ) ?: continue
 
             val timeLabel = String.format(
                 Locale.getDefault(),
@@ -322,11 +357,40 @@ object CalendarAlarmScheduler {
                 requestCodeForDeadline(cfg.taskKey),
                 "[Deadline] ${cfg.taskKey}",
                 "Hạn: $timeLabel",
+                sourceKey = sourceKey,
+                isSnooze = snoozedMs != null,
                 reminderType = cfg.reminderType,
                 intervalMinutes = cfg.reminderIntervalMinutes,
                 repeatCount = plan.totalAttempts,
                 attempt = plan.initialAttempt
             )
+        }
+    }
+
+    /** Recheck mutable source data when an AlarmManager broadcast actually arrives. */
+    fun isSourceEligible(storageManager: StorageManager, sourceKey: String?): Boolean {
+        if (sourceKey == null) return true // PendingIntents from older app versions.
+        return when {
+            sourceKey.startsWith("calendar:") -> {
+                val events = CalendarRepository.loadEventsOrNull(storageManager.getCalendarFile())
+                events?.any { it.id == sourceKey.removePrefix("calendar:") && it.alarmEnabled } == true
+            }
+            sourceKey.startsWith("standalone:") -> {
+                storageManager.loadStandaloneAlarms().any {
+                    it.id == sourceKey.removePrefix("standalone:") && it.isEnabled
+                }
+            }
+            sourceKey.startsWith("deadline:") -> {
+                val taskKey = sourceKey.removePrefix("deadline:")
+                val configEnabled = storageManager.loadDeadlineReminders().any {
+                    it.taskKey == taskKey && it.reminderEnabled
+                }
+                val file = storageManager.getDeadlineFile()
+                configEnabled && file.exists() && MarkdownParser.parse(storageManager.readText(file))
+                    .filterIsInstance<MarkdownNode.Task>()
+                    .any { !it.isChecked && DeadlineReminderConfig.normalizeKey(it.text) == taskKey }
+            }
+            else -> false
         }
     }
 
@@ -377,7 +441,10 @@ object CalendarAlarmScheduler {
         reminderType: ReminderType = ReminderType.ALARM,
         intervalMinutes: Int = 0,
         repeatCount: Int = 1,
-        attempt: Int = 1
+        attempt: Int = 1,
+        sourceKey: String? = null,
+        sourceRepeating: Boolean = false,
+        isSnooze: Boolean = false
     ) {
         val intent = Intent(context, CalendarAlarmReceiver::class.java).apply {
             putExtra(CalendarAlarmReceiver.EXTRA_TITLE, title)
@@ -389,6 +456,9 @@ object CalendarAlarmScheduler {
             putExtra(CalendarAlarmReceiver.EXTRA_INTERVAL_MINUTES, intervalMinutes)
             putExtra(CalendarAlarmReceiver.EXTRA_REPEAT_COUNT, repeatCount)
             putExtra(CalendarAlarmReceiver.EXTRA_ATTEMPT, attempt)
+            sourceKey?.let { putExtra(CalendarAlarmReceiver.EXTRA_SOURCE_KEY, it) }
+            putExtra(CalendarAlarmReceiver.EXTRA_SOURCE_REPEATING, sourceRepeating)
+            putExtra(CalendarAlarmReceiver.EXTRA_IS_SNOOZE, isSnooze)
         }
 
         val pendingIntent = PendingIntent.getBroadcast(
@@ -427,6 +497,11 @@ object CalendarAlarmScheduler {
                     pendingIntent
                 )
             }
+            val prefs = context.getSharedPreferences(ALARM_PREFS, Context.MODE_PRIVATE)
+            prefs.edit().putStringSet(
+                REQUEST_CODES_KEY,
+                prefs.getStringSet(REQUEST_CODES_KEY, emptySet()).orEmpty() + requestCode.toString()
+            ).apply()
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -446,6 +521,12 @@ object CalendarAlarmScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         alarmManager.cancel(pendingIntent)
+        pendingIntent.cancel()
+        val prefs = context.getSharedPreferences(ALARM_PREFS, Context.MODE_PRIVATE)
+        prefs.edit().putStringSet(
+            REQUEST_CODES_KEY,
+            prefs.getStringSet(REQUEST_CODES_KEY, emptySet()).orEmpty() - requestCode.toString()
+        ).apply()
     }
 
     private fun requestCodeForCalendar(id: String): Int = (id.hashCode() and 0x7FFFFFFF)

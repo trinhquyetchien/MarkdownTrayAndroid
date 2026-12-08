@@ -10,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -38,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.trinhquyetchien.markdowntray.alarm.CalendarAlarmScheduler
 import com.trinhquyetchien.markdowntray.data.StorageManager
+import com.trinhquyetchien.markdowntray.data.ThemeMode
 import com.trinhquyetchien.markdowntray.screens.MainScreen
 import com.trinhquyetchien.markdowntray.ui.theme.MarkdownTrayTheme
 
@@ -55,12 +57,18 @@ class MainActivity : ComponentActivity() {
         CalendarAlarmScheduler.scheduleUpcomingAlarms(applicationContext, storageManager)
 
         setContent {
-            MarkdownTrayTheme {
+            var themeMode by remember { mutableStateOf(storageManager.themeMode) }
+            val systemDark = isSystemInDarkTheme()
+            MarkdownTrayTheme(darkTheme = when (themeMode) {
+                ThemeMode.SYSTEM -> systemDark
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    AppRoot(storageManager = storageManager)
+                    AppRoot(storageManager = storageManager, onThemeModeChanged = { themeMode = it })
                 }
             }
         }
@@ -68,7 +76,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun AppRoot(storageManager: StorageManager) {
+private fun AppRoot(storageManager: StorageManager, onThemeModeChanged: (ThemeMode) -> Unit) {
     val context = LocalContext.current
     var hasStoragePermission by remember { mutableStateOf(storageManager.hasStoragePermission()) }
     var showStorageDialog by remember { mutableStateOf(!hasStoragePermission) }
@@ -90,7 +98,7 @@ private fun AppRoot(storageManager: StorageManager) {
         }
     }
 
-    MainScreen(storageManager = storageManager)
+    MainScreen(storageManager = storageManager, onThemeModeChanged = onThemeModeChanged)
 
     // First Launch Storage Access Dialog
     if (showStorageDialog && !hasStoragePermission) {

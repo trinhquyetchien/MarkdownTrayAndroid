@@ -63,7 +63,7 @@ class CalendarViewModel(
 
     fun loadEvents() {
         val file = storageManager.getCalendarFile()
-        val loadedEvents = CalendarRepository.loadEvents(file)
+        val loadedEvents = CalendarRepository.loadEventsOrNull(file) ?: return
         val sync = storageManager.getFileSyncInfo(file)
         CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
 
@@ -96,6 +96,15 @@ class CalendarViewModel(
     fun navigateNext() {
         val cal = _uiState.value.selectedCalendar.clone() as Calendar
         cal.add(Calendar.DAY_OF_YEAR, 1)
+        _uiState.value = _uiState.value.copy(
+            selectedCalendar = cal,
+            selectedYMD = CalendarUtils.formatYMD(cal.time)
+        )
+    }
+
+    fun navigateDays(offset: Int) {
+        val cal = _uiState.value.selectedCalendar.clone() as Calendar
+        cal.add(Calendar.DAY_OF_YEAR, offset)
         _uiState.value = _uiState.value.copy(
             selectedCalendar = cal,
             selectedYMD = CalendarUtils.formatYMD(cal.time)
@@ -183,8 +192,11 @@ class CalendarViewModel(
             currentEvents.add(
                 updatedEvent.copy(
                     id = System.currentTimeMillis().toString(),
+                    start = occurrenceDate + updatedEvent.start.drop(10),
+                    end = occurrenceDate + updatedEvent.end.drop(10),
                     repeatDays = emptyList(),
-                    exceptionDates = emptyList()
+                    exceptionDates = emptyList(),
+                    untilDate = null
                 )
             )
         }

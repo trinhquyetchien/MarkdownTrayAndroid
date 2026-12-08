@@ -23,9 +23,36 @@ data class CalendarOccurrence(
 }
 
 object CalendarUtils {
-    private val ymdFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+    private fun ymdFormat() = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }
 
-    fun formatYMD(date: Date): String = ymdFormat.format(date)
+    /** The stored untilDate is exclusive; the date shown to users is inclusive. */
+    fun nextDate(date: String): String {
+        val parts = date.split('-').map { it.toInt() }
+        require(parts.size == 3)
+        val calendar = Calendar.getInstance().apply {
+            isLenient = false
+            clear()
+            set(parts[0], parts[1] - 1, parts[2])
+            timeInMillis
+            add(Calendar.DAY_OF_MONTH, 1)
+        }
+        return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(calendar.time)
+    }
+
+    fun occursOnDate(event: CalendarEvent, date: String, weekday: Int): Boolean {
+        if (event.start.length < 10) return false
+        val anchorDate = event.start.substring(0, 10)
+        return if (event.repeatDays.isEmpty()) {
+            anchorDate == date
+        } else {
+            date >= anchorDate &&
+                (event.untilDate == null || date < event.untilDate) &&
+                weekday in event.repeatDays &&
+                date !in event.exceptionDates
+        }
+    }
+
+    fun formatYMD(date: Date): String = ymdFormat().format(date)
 
     fun parseTime(timeStr: String): Pair<Int, Int> {
         val parts = timeStr.split(":")
@@ -40,7 +67,7 @@ object CalendarUtils {
     fun getOccurrencesForDate(events: List<CalendarEvent>, targetDateStr: String): List<CalendarOccurrence> {
         val cal = Calendar.getInstance()
         val targetDate = try {
-            ymdFormat.parse(targetDateStr) ?: return emptyList()
+            ymdFormat().parse(targetDateStr) ?: return emptyList()
         } catch (e: Exception) {
             return emptyList()
         }
@@ -65,23 +92,18 @@ object CalendarUtils {
 
             if (ev.repeatDays.isNotEmpty()) {
                 // Sự kiện lặp lại
-                val anchorDate = evDate
-                if (anchorDate <= targetDateStr && ev.repeatDays.contains(jsWeekday)) {
-                    val isException = ev.exceptionDates.contains(targetDateStr)
-                    val isPastUntil = !ev.untilDate.isNullOrEmpty() && targetDateStr >= ev.untilDate
-                    if (!isException && !isPastUntil) {
-                        results.add(
-                            CalendarOccurrence(
-                                event = ev,
-                                occurrenceDate = targetDateStr,
-                                startHour = sH,
-                                startMinute = sM,
-                                endHour = eH,
-                                endMinute = eM,
-                                isRecurring = true
-                            )
+                if (occursOnDate(ev, targetDateStr, jsWeekday)) {
+                    results.add(
+                        CalendarOccurrence(
+                            event = ev,
+                            occurrenceDate = targetDateStr,
+                            startHour = sH,
+                            startMinute = sM,
+                            endHour = eH,
+                            endMinute = eM,
+                            isRecurring = true
                         )
-                    }
+                    )
                 }
             } else {
                 // Sự kiện đơn

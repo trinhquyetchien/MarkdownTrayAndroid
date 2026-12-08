@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.core.app.NotificationCompat
 import com.trinhquyetchien.markdowntray.data.ReminderType
 import com.trinhquyetchien.markdowntray.data.StorageManager
@@ -16,7 +17,11 @@ class CalendarAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action
 
-        if (action == Intent.ACTION_BOOT_COMPLETED) {
+        if (action == Intent.ACTION_BOOT_COMPLETED ||
+            action == Intent.ACTION_TIME_CHANGED ||
+            action == Intent.ACTION_TIMEZONE_CHANGED ||
+            action == AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED
+        ) {
             val storageManager = StorageManager(context)
             CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
             return
@@ -25,12 +30,23 @@ class CalendarAlarmReceiver : BroadcastReceiver() {
         val notificationId = intent.getIntExtra(EXTRA_ID, (System.currentTimeMillis() % 100000).toInt())
         val title = intent.getStringExtra(EXTRA_TITLE) ?: "Báo thức"
         val note = intent.getStringExtra(EXTRA_NOTE) ?: ""
+        val sourceKey = intent.getStringExtra(EXTRA_SOURCE_KEY)
+        val sourceRepeating = intent.getBooleanExtra(EXTRA_SOURCE_REPEATING, false)
+        val storageManager = StorageManager(context)
 
         if (action == ACTION_DISMISS) {
             AlarmSoundService.stop(context)
             val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             notificationManager.cancel(notificationId)
             CalendarAlarmScheduler.cancelAlarm(context, notificationId)
+            CalendarAlarmScheduler.clearSnooze(context, sourceKey)
+            if (!sourceRepeating) {
+                intent.getStringExtra(EXTRA_STANDALONE_ID)?.let {
+                    storageManager.setStandaloneAlarmEnabled(it, false)
+                }
+            }
+            CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
+            if (!sourceRepeating) CalendarAlarmScheduler.cancelAlarm(context, notificationId)
             return
         }
 
@@ -39,8 +55,22 @@ class CalendarAlarmReceiver : BroadcastReceiver() {
             val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             notificationManager.cancel(notificationId)
 
-            // Snooze for 5 minutes
             val snoozeMs = System.currentTimeMillis() + 5 * 60 * 1000L
+            if (sourceKey != null) {
+                if (sourceKey.startsWith("standalone:")) {
+                    val standaloneId = sourceKey.removePrefix("standalone:")
+                    if (storageManager.loadStandaloneAlarms().none { it.id == standaloneId }) return
+                    // A one-off alarm was disabled when it rang. Re-enable only
+                    // while its explicit snooze is pending.
+                    storageManager.setStandaloneAlarmEnabled(standaloneId, true)
+                }
+                if (!CalendarAlarmScheduler.isSourceEligible(storageManager, sourceKey)) return
+                CalendarAlarmScheduler.setSnoozeUntil(context, sourceKey, snoozeMs)
+                CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
+                return
+            }
+
+            // Compatibility with notifications scheduled by older app versions.
             val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
             if (alarmManager != null) {
                 CalendarAlarmScheduler.setAlarm(
@@ -49,7 +79,9 @@ class CalendarAlarmReceiver : BroadcastReceiver() {
                     snoozeMs,
                     notificationId,
                     title,
-                    "$note (Báo lại)"
+                    "$note (Báo lại)",
+                    sourceKey = sourceKey,
+                    sourceRepeating = sourceRepeating
                 )
             }
             return
@@ -60,12 +92,19 @@ class CalendarAlarmReceiver : BroadcastReceiver() {
         val repeatCount = intent.getIntExtra(EXTRA_REPEAT_COUNT, 1).coerceAtLeast(1)
         val attempt = intent.getIntExtra(EXTRA_ATTEMPT, 1).coerceAtLeast(1)
 
+        if (!CalendarAlarmScheduler.isSourceEligible(storageManager, sourceKey)) {
+            CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
+            return
+        }
+        if (intent.getBooleanExtra(EXTRA_IS_SNOOZE, false)) {
+            CalendarAlarmScheduler.clearSnooze(context, sourceKey)
+        }
+
         if (reminderType == ReminderType.ALARM) {
             // Trigger Alarm: Start Alarm sound & vibration service
             AlarmSoundService.start(context)
         }
 
-        val storageManager = StorageManager(context)
         val standaloneId = intent.getStringExtra(EXTRA_STANDALONE_ID)
         val standaloneRepeating = intent.getBooleanExtra(EXTRA_STANDALONE_REPEATING, false)
         if (standaloneId != null && !standaloneRepeating && attempt >= repeatCount) {
@@ -93,7 +132,9 @@ class CalendarAlarmReceiver : BroadcastReceiver() {
                     reminderType = reminderType,
                     intervalMinutes = intervalMinutes,
                     repeatCount = repeatCount,
-                    attempt = attempt + 1
+                    attempt = attempt + 1,
+                    sourceKey = sourceKey,
+                    sourceRepeating = sourceRepeating
                 )
             }
         }
@@ -133,7 +174,11 @@ class CalendarAlarmReceiver : BroadcastReceiver() {
         // Intent for Dismiss button
         val dismissIntent = Intent(context, CalendarAlarmReceiver::class.java).apply {
             this.action = ACTION_DISMISS
+            data = Uri.parse("markdowntray://alarm/$notificationId/dismiss")
             putExtra(EXTRA_ID, notificationId)
+            sourceKey?.let { putExtra(EXTRA_SOURCE_KEY, it) }
+            putExtra(EXTRA_SOURCE_REPEATING, sourceRepeating)
+            standaloneId?.let { putExtra(EXTRA_STANDALONE_ID, it) }
         }
         val dismissPendingIntent = PendingIntent.getBroadcast(
             context,
@@ -145,9 +190,12 @@ class CalendarAlarmReceiver : BroadcastReceiver() {
         // Intent for Snooze 5m button
         val snoozeIntent = Intent(context, CalendarAlarmReceiver::class.java).apply {
             this.action = ACTION_SNOOZE
+            data = Uri.parse("markdowntray://alarm/$notificationId/snooze")
             putExtra(EXTRA_ID, notificationId)
             putExtra(EXTRA_TITLE, title)
             putExtra(EXTRA_NOTE, note)
+            sourceKey?.let { putExtra(EXTRA_SOURCE_KEY, it) }
+            putExtra(EXTRA_SOURCE_REPEATING, sourceRepeating)
         }
         val snoozePendingIntent = PendingIntent.getBroadcast(
             context,
@@ -186,5 +234,8 @@ class CalendarAlarmReceiver : BroadcastReceiver() {
         const val EXTRA_INTERVAL_MINUTES = "extra_interval_minutes"
         const val EXTRA_REPEAT_COUNT = "extra_repeat_count"
         const val EXTRA_ATTEMPT = "extra_attempt"
+        const val EXTRA_SOURCE_KEY = "extra_source_key"
+        const val EXTRA_SOURCE_REPEATING = "extra_source_repeating"
+        const val EXTRA_IS_SNOOZE = "extra_is_snooze"
     }
 }

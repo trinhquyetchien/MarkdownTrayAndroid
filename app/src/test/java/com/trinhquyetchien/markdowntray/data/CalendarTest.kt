@@ -3,9 +3,45 @@ package com.trinhquyetchien.markdowntray.data
 import java.util.Calendar
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class CalendarTest {
+
+    @Test
+    fun recurrenceRangeIncludesEndDateAndStopsAfterIt() {
+        val event = CalendarEvent(
+            id = "range", title = "Hàng ngày", start = "2026-12-30T09:00",
+            end = "2026-12-30T10:00", repeatDays = (0..6).toList(),
+            untilDate = CalendarUtils.nextDate("2027-01-02")
+        )
+        assertEquals("2027-01-03", event.untilDate)
+        assertEquals(0, CalendarUtils.getOccurrencesForDate(listOf(event), "2026-12-29").size)
+        assertEquals(1, CalendarUtils.getOccurrencesForDate(listOf(event), "2026-12-30").size)
+        assertEquals(1, CalendarUtils.getOccurrencesForDate(listOf(event), "2027-01-02").size)
+        assertEquals(0, CalendarUtils.getOccurrencesForDate(listOf(event), "2027-01-03").size)
+        assertEquals(event, CalendarEvent.fromJsonObject(event.toJsonObject()))
+    }
+
+    @Test
+    fun testCalendarRepositoryKeepsInvalidReadDistinctFromEmptyCalendar() {
+        val dir = java.nio.file.Files.createTempDirectory("markdowntray-calendar-test").toFile()
+        try {
+            val file = java.io.File(dir, "calendar.json")
+            assertEquals(emptyList<CalendarEvent>(), CalendarRepository.loadEventsOrNull(file))
+            file.writeText("")
+            assertNull(CalendarRepository.loadEventsOrNull(file))
+            file.writeText("[{\"id\":")
+            assertNull(CalendarRepository.loadEventsOrNull(file))
+
+            val event = CalendarEvent(id = "stable", title = "Họp", start = "2026-12-08T09:00", end = "2026-12-08T10:00")
+            assertTrue(CalendarRepository.saveEvents(file, listOf(event)))
+            assertEquals(listOf(event), CalendarRepository.loadEventsOrNull(file))
+        } finally {
+            dir.listFiles()?.forEach { it.delete() }
+            dir.delete()
+        }
+    }
 
     @Test
     fun testEventSerialization() {

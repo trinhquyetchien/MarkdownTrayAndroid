@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -59,6 +61,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.trinhquyetchien.markdowntray.data.FilePathUtils
 import com.trinhquyetchien.markdowntray.data.StorageManager
+import com.trinhquyetchien.markdowntray.data.ThemeMode
 import com.trinhquyetchien.markdowntray.ui.components.TrayTopBar
 import com.trinhquyetchien.markdowntray.ui.theme.TraySpace
 import com.trinhquyetchien.markdowntray.viewmodel.AppViewModelFactory
@@ -69,6 +72,7 @@ import com.trinhquyetchien.markdowntray.viewmodel.SettingsViewModel
 fun SettingsScreen(
     storageManager: StorageManager,
     modifier: Modifier = Modifier,
+    onThemeModeChanged: (ThemeMode) -> Unit = {},
     viewModel: SettingsViewModel = viewModel(
         factory = AppViewModelFactory(LocalContext.current, storageManager)
     )
@@ -80,6 +84,8 @@ fun SettingsScreen(
     var dailyDir by remember { mutableStateOf(uiState.dailyDir) }
     var deadlineFile by remember { mutableStateOf(uiState.deadlineFile) }
     var calendarFile by remember { mutableStateOf(uiState.calendarFile) }
+    var themeMode by remember { mutableStateOf(storageManager.themeMode) }
+    var pathsExpanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(uiState) {
         notesRootDir = uiState.notesRootDir
@@ -178,6 +184,31 @@ fun SettingsScreen(
                 .padding(TraySpace.lg),
             verticalArrangement = Arrangement.spacedBy(TraySpace.lg)
         ) {
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(TraySpace.lg)) {
+                    Text("Giao diện", style = MaterialTheme.typography.titleMedium)
+                    Text("Chọn chế độ sáng, tối hoặc theo thiết bị", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(TraySpace.sm)) {
+                        listOf(ThemeMode.SYSTEM to "Hệ thống", ThemeMode.LIGHT to "Sáng", ThemeMode.DARK to "Tối")
+                            .forEach { (mode, label) ->
+                                FilterChip(
+                                    selected = themeMode == mode,
+                                    onClick = {
+                                        themeMode = mode
+                                        storageManager.themeMode = mode
+                                        onThemeModeChanged(mode)
+                                    },
+                                    label = { Text(label) }
+                                )
+                            }
+                    }
+                }
+            }
             // MỤC MỞ QUẢN LÝ TẬP TIN & THƯ MỤC NOTE
             Surface(
                 shape = MaterialTheme.shapes.medium,
@@ -285,15 +316,24 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(TraySpace.lg), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { pathsExpanded = !pathsExpanded },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Icon(Icons.Rounded.Sync, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.width(TraySpace.sm))
                         Text(
                             text = "Đường dẫn & Syncthing",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
                         )
+                        Text(if (pathsExpanded) "Thu gọn" else "Mở", style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary)
                     }
+
+                    AnimatedVisibility(visible = pathsExpanded) {
+                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
 
                     // 1. Thư mục Note chính
                     OutlinedTextField(
@@ -385,6 +425,8 @@ fun SettingsScreen(
                             Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Lưu")
+                        }
+                    }
                         }
                     }
                 }

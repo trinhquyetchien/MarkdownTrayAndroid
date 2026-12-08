@@ -8,7 +8,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +33,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -41,6 +44,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.Delete
@@ -74,12 +78,17 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -107,6 +116,7 @@ import com.trinhquyetchien.markdowntray.ui.components.TrayDialog
 import com.trinhquyetchien.markdowntray.ui.components.TrayEmptyState
 import com.trinhquyetchien.markdowntray.ui.components.TrayTopBar
 import com.trinhquyetchien.markdowntray.ui.theme.EventColorOptions
+import com.trinhquyetchien.markdowntray.ui.theme.CalendarSelectionBlue
 import com.trinhquyetchien.markdowntray.ui.theme.TraySize
 import com.trinhquyetchien.markdowntray.ui.theme.TraySpace
 import com.trinhquyetchien.markdowntray.viewmodel.AppViewModelFactory
@@ -114,8 +124,26 @@ import com.trinhquyetchien.markdowntray.viewmodel.CalendarViewModel
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 import kotlin.math.roundToInt
+import kotlin.math.abs
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private fun draftOccurrence(date: String, startMinutes: Int, endMinutes: Int): CalendarOccurrence {
+    val start = startMinutes.coerceIn(0, 1410)
+    val end = endMinutes.coerceIn(start + 15, 1425)
+    val event = CalendarEvent(
+        id = UUID.randomUUID().toString(),
+        title = "",
+        start = String.format(Locale.US, "%sT%02d:%02d:00", date, start / 60, start % 60),
+        end = String.format(Locale.US, "%sT%02d:%02d:00", date, end / 60, end % 60)
+    )
+    return CalendarOccurrence(event, date, start / 60, start % 60, end / 60, end % 60, false)
+}
+
+private fun snapQuarterHour(minutes: Float): Int =
+    ((minutes.roundToInt() + 7) / 15 * 15).coerceIn(0, 1410)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -132,6 +160,8 @@ fun CalendarScreen(
     val dayOccurrences = remember(uiState.events, uiState.selectedYMD) {
         CalendarUtils.getOccurrencesForDate(uiState.events, uiState.selectedYMD)
     }
+    // Both timelines share the same pixel scale and scroll position across mode changes.
+    val timelineScrollState = rememberScrollState(initial = 7 * 64)
 
     var showRecurringChoiceDialog by remember { mutableStateOf(false) }
     var pendingAction by remember { mutableStateOf<((Boolean) -> Unit)?>(null) }
@@ -249,7 +279,12 @@ fun CalendarScreen(
                         startDateYMD = uiState.selectedYMD,
                         todayYMD = uiState.todayYMD,
                         events = uiState.events,
+                        scrollState = timelineScrollState,
                         onOccurrenceClick = { occ -> viewModel.setEditingOccurrence(occ) },
+                        onCreateEventRange = { date, start, end ->
+                            viewModel.setEditingOccurrence(draftOccurrence(date, start, end))
+                        },
+                        onNavigateDays = viewModel::navigateDays,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -259,6 +294,7 @@ fun CalendarScreen(
                         selectedDateYMD = uiState.selectedYMD,
                         todayYMD = uiState.todayYMD,
                         occurrences = dayOccurrences,
+                        scrollState = timelineScrollState,
                         onOccurrenceClick = { occ -> viewModel.setEditingOccurrence(occ) },
                         onOccurrenceTimeChanged = { occ, newStartH, newStartM, newEndH, newEndM ->
                             val sStr = String.format(Locale.US, "%sT%02d:%02d:00", occ.occurrenceDate, newStartH, newStartM)
@@ -276,31 +312,13 @@ fun CalendarScreen(
                             }
                         },
                         onCreateEventAtTime = { hour, minute ->
-                            // Tap hoặc drag để tạo task mới tại mốc giờ
-                            val sH = hour.coerceIn(0, 23)
-                            val sM = (minute / 15) * 15
-                            val eH = (sH + (sM + 60) / 60).coerceAtMost(23)
-                            val eM = (sM + 60) % 60
-                            val startTimeStr = String.format(Locale.US, "%02d:%02d", sH, sM)
-                            val endTimeStr = String.format(Locale.US, "%02d:%02d", eH, eM)
-                            val tempEvent = CalendarEvent(
-                                id = System.currentTimeMillis().toString(),
-                                title = "",
-                                start = "${uiState.selectedYMD}T${startTimeStr}:00",
-                                end = "${uiState.selectedYMD}T${endTimeStr}:00"
-                            )
-                            viewModel.setEditingOccurrence(
-                                CalendarOccurrence(
-                                    event = tempEvent,
-                                    occurrenceDate = uiState.selectedYMD,
-                                    startHour = sH,
-                                    startMinute = sM,
-                                    endHour = eH,
-                                    endMinute = eM,
-                                    isRecurring = false
-                                )
-                            )
+                            val start = snapQuarterHour(hour * 60f + minute)
+                            viewModel.setEditingOccurrence(draftOccurrence(uiState.selectedYMD, start, start + 60))
                         },
+                        onCreateEventRange = { start, end ->
+                            viewModel.setEditingOccurrence(draftOccurrence(uiState.selectedYMD, start, end))
+                        },
+                        onNavigateDays = viewModel::navigateDays,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -581,21 +599,26 @@ private fun DraggableTimelineView(
     selectedDateYMD: String,
     todayYMD: String,
     occurrences: List<CalendarOccurrence>,
+    scrollState: ScrollState,
     onOccurrenceClick: (CalendarOccurrence) -> Unit,
     onOccurrenceTimeChanged: (CalendarOccurrence, startH: Int, startM: Int, endH: Int, endM: Int) -> Unit,
     onCreateEventAtTime: (hour: Int, minute: Int) -> Unit,
+    onCreateEventRange: (startMinutes: Int, endMinutes: Int) -> Unit,
+    onNavigateDays: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val hourHeightDp = 64.dp
     val density = LocalDensity.current
     val hourHeightPx = with(density) { hourHeightDp.toPx() }
-
-    val scrollState = rememberScrollState()
-
-    // Tự động scroll đến 7h sáng
-    LaunchedEffect(Unit) {
-        scrollState.scrollTo((7 * hourHeightPx).toInt())
-    }
+    val haptic = LocalHapticFeedback.current
+    val scrollScope = rememberCoroutineScope()
+    val edgePx = with(density) { 48.dp.toPx() }
+    val scrollStepPx = with(density) { 24.dp.toPx() }
+    var selectionAnchor by remember(selectedDateYMD) { mutableIntStateOf(-1) }
+    var selectionStart by remember(selectedDateYMD) { mutableIntStateOf(-1) }
+    var selectionEnd by remember(selectedDateYMD) { mutableIntStateOf(-1) }
+    var horizontalDrag by remember(selectedDateYMD) { mutableFloatStateOf(0f) }
+    val swipeThresholdPx = with(density) { 72.dp.toPx() }
 
     // Tính toán bố cục đa cột né va chạm
     val layouts = remember(occurrences) {
@@ -622,23 +645,81 @@ private fun DraggableTimelineView(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .pointerInput(selectedDateYMD, swipeThresholdPx) {
+                detectHorizontalDragGestures(
+                    onHorizontalDrag = { change, amount ->
+                        horizontalDrag += amount
+                        change.consume()
+                    },
+                    onDragEnd = {
+                        if (abs(horizontalDrag) >= swipeThresholdPx) {
+                            onNavigateDays(if (horizontalDrag < 0f) 1 else -1)
+                        }
+                        horizontalDrag = 0f
+                    },
+                    onDragCancel = { horizontalDrag = 0f }
+                )
+            }
             .verticalScroll(scrollState)
     ) {
-        // Grid 24 giờ & Cho phép click/tap vào chỗ trống để tạo sự kiện mới
-        Column(modifier = Modifier.fillMaxWidth()) {
+        // The grid owns gestures only in empty space; event blocks above it keep their own input.
+        Column(modifier = Modifier
+            .fillMaxWidth()
+            .height(hourHeightDp * 24)
+            .pointerInput(selectedDateYMD, hourHeightPx) {
+                detectTapGestures(onTap = { offset ->
+                    if (offset.x >= 54.dp.toPx()) {
+                        val minutes = (offset.y / hourHeightPx * 60f).toInt().coerceIn(0, 1439)
+                        onCreateEventAtTime(minutes / 60, minutes % 60)
+                    }
+                })
+            }
+            .pointerInput(selectedDateYMD, hourHeightPx) {
+                detectDragGesturesAfterLongPress(
+                    onDragStart = { offset ->
+                        if (offset.x >= 54.dp.toPx()) {
+                            selectionAnchor = snapQuarterHour(offset.y / hourHeightPx * 60f)
+                            selectionStart = selectionAnchor
+                            selectionEnd = selectionStart + 15
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        }
+                    },
+                    onDrag = { change, _ ->
+                        if (selectionAnchor >= 0) {
+                            val current = snapQuarterHour(change.position.y / hourHeightPx * 60f)
+                            val start = minOf(selectionAnchor, current)
+                            val end = maxOf(selectionAnchor, current) + 15
+                            selectionStart = start
+                            selectionEnd = end.coerceAtMost(1425)
+                            val viewportY = change.position.y - scrollState.value
+                            if (viewportY < edgePx) {
+                                scrollScope.launch { scrollState.scrollBy(-scrollStepPx) }
+                            } else if (viewportY > scrollState.viewportSize - edgePx) {
+                                scrollScope.launch { scrollState.scrollBy(scrollStepPx) }
+                            }
+                            change.consume()
+                        }
+                    },
+                    onDragEnd = {
+                        if (selectionStart >= 0 && selectionEnd > selectionStart) {
+                            onCreateEventRange(selectionStart, selectionEnd)
+                        }
+                        selectionStart = -1
+                        selectionEnd = -1
+                        selectionAnchor = -1
+                    },
+                    onDragCancel = {
+                        selectionStart = -1
+                        selectionEnd = -1
+                        selectionAnchor = -1
+                    }
+                )
+            }) {
             for (hour in 0..23) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(hourHeightDp)
-                        .pointerInput(hour) {
-                            detectTapGestures(
-                                onTap = { offset ->
-                                    val minute = ((offset.y / hourHeightPx) * 60).toInt()
-                                    onCreateEventAtTime(hour, minute)
-                                }
-                            )
-                        },
+                        .height(hourHeightDp),
                     verticalAlignment = Alignment.Top
                 ) {
                     Text(
@@ -655,6 +736,15 @@ private fun DraggableTimelineView(
                     )
                 }
             }
+        }
+
+        if (selectionStart >= 0 && selectionEnd > selectionStart) {
+            CalendarSelectionPreview(
+                startMinutes = selectionStart,
+                endMinutes = selectionEnd,
+                hourHeight = hourHeightDp,
+                modifier = Modifier.fillMaxWidth().padding(start = 54.dp, end = TraySpace.md)
+            )
         }
 
         // Overlay các sự kiện hỗ trợ kéo thả mượt mà & né va chạm thông minh
@@ -1013,7 +1103,19 @@ private fun EventEditDialog(
     var note by remember { mutableStateOf(existingEvent?.note ?: "") }
     var selectedColor by remember { mutableStateOf(existingEvent?.color ?: "#0F766E") }
 
-    var dateStr by remember { mutableStateOf(occurrenceDate) }
+    // Editing any occurrence edits the series; preserve its original anchor date.
+    var dateStr by remember { mutableStateOf(existingEvent?.start?.take(10) ?: occurrenceDate) }
+    var repeatEndDate by remember {
+        mutableStateOf(existingEvent?.untilDate?.let {
+            val calendar = Calendar.getInstance().apply {
+                val parts = it.split('-').map(String::toInt)
+                clear()
+                set(parts[0], parts[1] - 1, parts[2])
+                add(Calendar.DAY_OF_MONTH, -1)
+            }
+            String.format(Locale.US, "%04d-%02d-%02d", calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH) + 1, calendar.get(Calendar.DAY_OF_MONTH))
+        })
+    }
 
     val initialStart = defaultStartTime ?: if (existingEvent != null && existingEvent.start.length >= 16) {
         existingEvent.start.substring(11, 16)
@@ -1036,7 +1138,10 @@ private fun EventEditDialog(
         }
     }
 
-    val colorOptions = EventColorOptions
+    val colorOptions = remember(selectedColor) {
+        if (EventColorOptions.any { it.equals(selectedColor, ignoreCase = true) }) EventColorOptions
+        else listOf(selectedColor) + EventColorOptions
+    }
 
     val weekDays = listOf(
         Pair(1, "T2"),
@@ -1100,6 +1205,23 @@ private fun EventEditDialog(
         )
 
         Spacer(modifier = Modifier.height(TraySpace.lg))
+
+        OutlinedButton(
+            onClick = {
+                val parts = dateStr.split('-').map(String::toInt)
+                DatePickerDialog(context, { _, year, month, day ->
+                    dateStr = String.format(Locale.US, "%04d-%02d-%02d", year, month + 1, day)
+                }, parts[0], parts[1] - 1, parts[2]).show()
+            },
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.small
+        ) {
+            Icon(Icons.Rounded.DateRange, contentDescription = null)
+            Spacer(Modifier.width(TraySpace.sm))
+            Text(if (repeatDays.isEmpty()) "Ngày: $dateStr" else "Bắt đầu lặp: $dateStr")
+        }
+
+        Spacer(modifier = Modifier.height(TraySpace.md))
 
         // Time Pickers (Start - End)
         Row(
@@ -1252,8 +1374,17 @@ private fun EventEditDialog(
                         .then(
                             if (isSelected) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
                             else Modifier
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isSelected) {
+                        Icon(
+                            Icons.Rounded.Check,
+                            contentDescription = "Đã chọn",
+                            tint = if (color.luminance() > 0.5f) Color.Black else Color.White
                         )
-                )
+                    }
+                }
             }
         }
 
@@ -1290,6 +1421,26 @@ private fun EventEditDialog(
             }
         }
 
+        if (repeatDays.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(TraySpace.md))
+            Text("Thời hạn lặp", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(TraySpace.sm)) {
+                TrayChoice(label = "Không giới hạn", selected = repeatEndDate == null, onClick = { repeatEndDate = null })
+                TrayChoice(label = "Đến ngày", selected = repeatEndDate != null, onClick = { repeatEndDate = repeatEndDate ?: dateStr })
+            }
+            if (repeatEndDate != null) {
+                OutlinedButton(onClick = {
+                    val parts = (repeatEndDate ?: dateStr).split('-').map(String::toInt)
+                    DatePickerDialog(context, { _, year, month, day ->
+                        repeatEndDate = String.format(Locale.US, "%04d-%02d-%02d", year, month + 1, day)
+                    }, parts[0], parts[1] - 1, parts[2]).show()
+                }) { Text("Ngày kết thúc: $repeatEndDate") }
+                if (repeatEndDate!! < dateStr) {
+                    Text("Ngày kết thúc phải từ ngày bắt đầu trở đi", color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+
         Spacer(modifier = Modifier.height(TraySpace.xl))
 
         // Actions: Save & Delete
@@ -1312,6 +1463,14 @@ private fun EventEditDialog(
 
             Button(
                 onClick = {
+                    if (endTime <= startTime) {
+                        Toast.makeText(context, "Giờ kết thúc phải sau giờ bắt đầu", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+                    if (repeatDays.isNotEmpty() && repeatEndDate != null && repeatEndDate!! < dateStr) {
+                        Toast.makeText(context, "Ngày kết thúc lặp không hợp lệ", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
                     val cleanTitle = title.trim().ifEmpty { "Không tiêu đề" }
                     val startDateTime = "${dateStr}T${startTime}:00"
                     val endDateTime = "${dateStr}T${endTime}:00"
@@ -1325,7 +1484,7 @@ private fun EventEditDialog(
                         end = endDateTime,
                         repeatDays = repeatDays.toList(),
                         exceptionDates = existingEvent?.exceptionDates ?: emptyList(),
-                        untilDate = existingEvent?.untilDate,
+                        untilDate = if (repeatDays.isNotEmpty()) repeatEndDate?.let(CalendarUtils::nextDate) else null,
                         alarmEnabled = alarmEnabled,
                         alarmLeadMinutes = alarmLeadMinutes
                     )
@@ -1340,11 +1499,50 @@ private fun EventEditDialog(
 }
 
 @Composable
+private fun CalendarSelectionPreview(
+    startMinutes: Int,
+    endMinutes: Int,
+    hourHeight: androidx.compose.ui.unit.Dp,
+    modifier: Modifier = Modifier
+) {
+    val top = hourHeight * (startMinutes / 60f)
+    val height = hourHeight * ((endMinutes - startMinutes) / 60f)
+    Box(
+        modifier = modifier
+            .offset(y = top)
+            .height(height)
+            .drawBehind {
+                drawRoundRect(CalendarSelectionBlue.copy(alpha = 0.2f), cornerRadius =
+                    androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()))
+                drawRoundRect(
+                    CalendarSelectionBlue,
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()),
+                    style = Stroke(width = 2.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 5.dp.toPx())))
+                )
+            }
+            .padding(TraySpace.xs)
+    ) {
+        Text(
+            text = String.format(Locale.US, "%02d:%02d–%02d:%02d",
+                startMinutes / 60, startMinutes % 60, endMinutes / 60, endMinutes % 60),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
 private fun ThreeDayTimelineView(
     startDateYMD: String,
     todayYMD: String,
     events: List<CalendarEvent>,
+    scrollState: ScrollState,
     onOccurrenceClick: (CalendarOccurrence) -> Unit,
+    onCreateEventRange: (date: String, startMinutes: Int, endMinutes: Int) -> Unit,
+    onNavigateDays: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val days = remember(startDateYMD) {
@@ -1355,7 +1553,7 @@ private fun ThreeDayTimelineView(
             cal.time = base
             cal.add(Calendar.DAY_OF_MONTH, offset)
             val ymd = sdf.format(cal.time)
-            val label = java.text.SimpleDateFormat("EE dd/MM", Locale("vi", "VN")).format(cal.time)
+            val label = java.text.SimpleDateFormat("EE dd/MM", Locale.forLanguageTag("vi-VN")).format(cal.time)
             ymd to label
         }
     }
@@ -1364,10 +1562,31 @@ private fun ThreeDayTimelineView(
         days.associate { (ymd, _) -> ymd to CalendarUtils.getOccurrencesForDate(events, ymd) }
     }
 
-    val hourHeight = 56.dp
-    val scrollState = rememberScrollState(initial = 7 * 56) // Start around 07:00
+    val hourHeight = 64.dp
+    val hourHeightPx = with(LocalDensity.current) { hourHeight.toPx() }
+    val haptic = LocalHapticFeedback.current
+    val scrollScope = rememberCoroutineScope()
+    val edgePx = with(LocalDensity.current) { 48.dp.toPx() }
+    val scrollStepPx = with(LocalDensity.current) { 24.dp.toPx() }
+    val swipeThresholdPx = with(LocalDensity.current) { 72.dp.toPx() }
+    var horizontalDrag by remember(startDateYMD) { mutableFloatStateOf(0f) }
 
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(modifier = modifier.fillMaxSize()
+        .pointerInput(startDateYMD, swipeThresholdPx) {
+            detectHorizontalDragGestures(
+                onHorizontalDrag = { change, amount ->
+                    horizontalDrag += amount
+                    change.consume()
+                },
+                onDragEnd = {
+                    if (abs(horizontalDrag) >= swipeThresholdPx) {
+                        onNavigateDays(if (horizontalDrag < 0f) 3 else -3)
+                    }
+                    horizontalDrag = 0f
+                },
+                onDragCancel = { horizontalDrag = 0f }
+            )
+        }) {
         // Header 3 ngày
         Row(
             modifier = Modifier
@@ -1427,6 +1646,9 @@ private fun ThreeDayTimelineView(
                 // 3 cột ngày
                 days.forEach { (ymd, _) ->
                     val occs = dayOccurrencesMap[ymd].orEmpty()
+                    var selectionAnchor by remember(ymd) { mutableIntStateOf(-1) }
+                    var selectionStart by remember(ymd) { mutableIntStateOf(-1) }
+                    var selectionEnd by remember(ymd) { mutableIntStateOf(-1) }
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -1434,7 +1656,44 @@ private fun ThreeDayTimelineView(
                             .padding(horizontal = 2.dp)
                     ) {
                         // Đường kẻ ngang mỗi giờ
-                        Column(modifier = Modifier.fillMaxSize()) {
+                        Column(modifier = Modifier.fillMaxSize()
+                            .pointerInput(ymd, hourHeightPx) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = { offset ->
+                                        selectionAnchor = snapQuarterHour(offset.y / hourHeightPx * 60f)
+                                        selectionStart = selectionAnchor
+                                        selectionEnd = selectionAnchor + 15
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    },
+                                    onDrag = { change, _ ->
+                                        if (selectionAnchor >= 0) {
+                                            val current = snapQuarterHour(change.position.y / hourHeightPx * 60f)
+                                            selectionStart = minOf(selectionAnchor, current)
+                                            selectionEnd = (maxOf(selectionAnchor, current) + 15).coerceAtMost(1425)
+                                            val viewportY = change.position.y - scrollState.value
+                                            if (viewportY < edgePx) {
+                                                scrollScope.launch { scrollState.scrollBy(-scrollStepPx) }
+                                            } else if (viewportY > scrollState.viewportSize - edgePx) {
+                                                scrollScope.launch { scrollState.scrollBy(scrollStepPx) }
+                                            }
+                                            change.consume()
+                                        }
+                                    },
+                                    onDragEnd = {
+                                        if (selectionStart >= 0 && selectionEnd > selectionStart) {
+                                            onCreateEventRange(ymd, selectionStart, selectionEnd)
+                                        }
+                                        selectionAnchor = -1
+                                        selectionStart = -1
+                                        selectionEnd = -1
+                                    },
+                                    onDragCancel = {
+                                        selectionAnchor = -1
+                                        selectionStart = -1
+                                        selectionEnd = -1
+                                    }
+                                )
+                            }) {
                             for (hour in 0..23) {
                                 Box(
                                     modifier = Modifier
@@ -1443,6 +1702,11 @@ private fun ThreeDayTimelineView(
                                         .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                                 )
                             }
+                        }
+
+                        if (selectionStart >= 0 && selectionEnd > selectionStart) {
+                            CalendarSelectionPreview(selectionStart, selectionEnd, hourHeight,
+                                modifier = Modifier.fillMaxWidth())
                         }
 
                         // Các sự kiện trong ngày

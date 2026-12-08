@@ -219,8 +219,6 @@ private fun DeadlineDetailDialog(
     var reminderType by remember { mutableStateOf(existingConfig?.reminderType ?: ReminderType.NOTIFICATION) }
     var leadMinutes by remember { mutableIntStateOf(existingConfig?.leadMinutes ?: 0) }
     var reminderIntervalMinutes by remember { mutableIntStateOf(existingConfig?.reminderIntervalMinutes ?: 0) }
-    var reminderCount by remember { mutableIntStateOf(existingConfig?.reminderCount ?: 1) }
-    var untilDue by remember { mutableStateOf(existingConfig?.untilDue ?: false) }
 
     TrayDialog(onDismiss = onDismiss) {
         Row(
@@ -371,11 +369,6 @@ private fun DeadlineDetailDialog(
                 onLeadMinutesChange = { leadMinutes = it },
                 intervalMinutes = reminderIntervalMinutes,
                 onIntervalChange = { reminderIntervalMinutes = it },
-                repeatCount = reminderCount,
-                onRepeatCountChange = { reminderCount = it },
-                untilDue = untilDue,
-                onUntilDueChange = { untilDue = it },
-                untilDueLabel = "Nhắc cho tới khi tới hạn",
                 deadlineTimeMillis = deadlineMillis
             )
         }
@@ -408,8 +401,9 @@ private fun DeadlineDetailDialog(
                             reminderType = reminderType,
                             leadMinutes = leadMinutes,
                             reminderIntervalMinutes = reminderIntervalMinutes,
-                            reminderCount = if (reminderIntervalMinutes > 0) reminderCount.coerceAtLeast(1) else 1,
-                            untilDue = untilDue && leadMinutes > 0 && reminderIntervalMinutes > 0
+                            reminderCount = if (reminderIntervalMinutes > 0 && leadMinutes > 0)
+                                leadMinutes / reminderIntervalMinutes + 1 else 1,
+                            untilDue = leadMinutes > 0 && reminderIntervalMinutes > 0
                         )
                     )
                 },

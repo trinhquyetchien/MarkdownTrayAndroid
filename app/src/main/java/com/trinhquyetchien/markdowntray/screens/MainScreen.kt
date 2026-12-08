@@ -1,5 +1,6 @@
 package com.trinhquyetchien.markdowntray.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -11,8 +12,12 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.trinhquyetchien.markdowntray.data.StorageManager
+import com.trinhquyetchien.markdowntray.data.ThemeMode
+import com.trinhquyetchien.markdowntray.streak.StreakRepository
+import com.trinhquyetchien.markdowntray.streak.StreakScreen
 import com.trinhquyetchien.markdowntray.ui.theme.TraySize
 
 private data class TrayDestination(val icon: ImageVector, val selectedIcon: ImageVector, val label: String)
@@ -25,9 +30,30 @@ private val destinations = listOf(
 )
 
 @Composable
-fun MainScreen(storageManager: StorageManager, modifier: Modifier = Modifier) {
+fun MainScreen(storageManager: StorageManager, modifier: Modifier = Modifier, onThemeModeChanged: (ThemeMode) -> Unit = {}) {
+    val context = LocalContext.current
     var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
+    var showStreak by rememberSaveable { mutableStateOf(false) }
+    var streakRefreshSignal by remember { mutableIntStateOf(0) }
+    val streakRepository = remember(context) { StreakRepository.fromContext(context) }
     val stateHolder = rememberSaveableStateHolder()
+
+    BackHandler(enabled = showStreak) {
+        showStreak = false
+    }
+
+    if (showStreak) {
+        Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                StreakScreen(
+                    repository = streakRepository,
+                    refreshSignal = streakRefreshSignal,
+                    onBack = { showStreak = false }
+                )
+            }
+        }
+        return
+    }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val useRail = maxWidth >= TraySize.railBreakpoint
         Row(Modifier.fillMaxSize()) {
@@ -78,11 +104,17 @@ fun MainScreen(storageManager: StorageManager, modifier: Modifier = Modifier) {
                     Box(Modifier.widthIn(max = TraySize.contentMaxWidth).fillMaxSize()) {
                         stateHolder.SaveableStateProvider(selectedTabIndex) {
                             when (selectedTabIndex) {
-                                0 -> TodayScreen(storageManager)
+                                0 -> TodayScreen(
+                                    storageManager = storageManager,
+                                    onOpenStreak = {
+                                        streakRefreshSignal++
+                                        showStreak = true
+                                    }
+                                )
                                 1 -> CalendarScreen(storageManager)
-                                2 -> AlarmScreen(storageManager)
+                                2 -> AlarmScreen(storageManager, onOpenDeadline = { selectedTabIndex = 3 })
                                 3 -> DeadlineScreen(storageManager)
-                                4 -> SettingsScreen(storageManager)
+                                4 -> SettingsScreen(storageManager, onThemeModeChanged = onThemeModeChanged)
                             }
                         }
                     }

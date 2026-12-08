@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material.icons.rounded.Whatshot
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -58,6 +59,7 @@ import com.trinhquyetchien.markdowntray.viewmodel.TodayViewModel
 fun TodayScreen(
     storageManager: StorageManager,
     modifier: Modifier = Modifier,
+    onOpenStreak: () -> Unit = {},
     viewModel: TodayViewModel = viewModel(
         factory = AppViewModelFactory(androidx.compose.ui.platform.LocalContext.current, storageManager)
     )
@@ -93,6 +95,13 @@ fun TodayScreen(
                     style = MaterialTheme.typography.headlineMedium)
             },
             actions = {
+                IconButton(onClick = onOpenStreak) {
+                    Icon(
+                        imageVector = Icons.Rounded.Whatshot,
+                        contentDescription = "Chuỗi hoàn thành",
+                        tint = MaterialTheme.colorScheme.tertiary
+                    )
+                }
                 // Hôm trước
                 IconButton(onClick = { viewModel.selectPreviousDay() }) {
                     Icon(

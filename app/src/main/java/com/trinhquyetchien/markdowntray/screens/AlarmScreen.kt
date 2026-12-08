@@ -110,6 +110,7 @@ import java.util.Locale
 fun AlarmScreen(
     storageManager: StorageManager,
     modifier: Modifier = Modifier,
+    onOpenDeadline: () -> Unit = {},
     viewModel: CalendarViewModel = viewModel(
         factory = AppViewModelFactory(LocalContext.current, storageManager)
     )
@@ -121,6 +122,12 @@ fun AlarmScreen(
     var standaloneAlarms by remember {
         mutableStateOf(storageManager.loadStandaloneAlarms())
     }
+    val deadlineReminders = remember { storageManager.loadDeadlineReminders().filter { it.reminderEnabled } }
+    val deadlineEligibility = remember(deadlineReminders) {
+        deadlineReminders.associate { it.taskKey to
+            CalendarAlarmScheduler.isSourceEligible(storageManager, "deadline:${it.taskKey}") }
+    }
+    val activeDeadlineCount = deadlineEligibility.values.count { it }
 
     var exactAlarmAllowed by remember {
         mutableStateOf(
@@ -159,10 +166,15 @@ fun AlarmScreen(
     }
 
     // Helper to persist standalone alarms and reschedule
-    fun updateStandaloneAlarmsList(newList: List<StandaloneAlarm>) {
-        standaloneAlarms = newList
-        storageManager.saveStandaloneAlarms(newList)
-        CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
+    fun updateStandaloneAlarmsList(newList: List<StandaloneAlarm>): Boolean {
+        return if (storageManager.saveStandaloneAlarms(newList)) {
+            standaloneAlarms = newList
+            CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
+            true
+        } else {
+            Toast.makeText(context, "Không lưu được báo thức", Toast.LENGTH_LONG).show()
+            false
+        }
     }
 
     var selectedDayOffset by remember { mutableIntStateOf(0) }
@@ -193,8 +205,8 @@ fun AlarmScreen(
             .filter { it.event.alarmEnabled }
     }
 
-    val totalAlarmCount = standaloneAlarms.size + dayCalendarOccurrences.size
-    val activeAlarmCount = standaloneAlarms.count { it.isEnabled } + dayCalendarOccurrences.size
+    val totalAlarmCount = standaloneAlarms.size + dayCalendarOccurrences.size + deadlineReminders.size
+    val activeAlarmCount = standaloneAlarms.count { it.isEnabled } + dayCalendarOccurrences.size + activeDeadlineCount
 
     var editingStandaloneAlarm by remember { mutableStateOf<StandaloneAlarm?>(null) }
     var showNewStandaloneAlarmDialog by remember { mutableStateOf(false) }
@@ -252,7 +264,7 @@ fun AlarmScreen(
             verticalArrangement = Arrangement.spacedBy(TraySpace.md)
         ) {
             item {
-                AlarmSummaryCard(activeAlarmCount, standaloneAlarms.count { it.isEnabled }, dayCalendarOccurrences.size)
+                AlarmSummaryCard(activeAlarmCount, standaloneAlarms.count { it.isEnabled }, dayCalendarOccurrences.size, activeDeadlineCount)
             }
             if (!exactAlarmAllowed || !notificationsEnabled) {
                 item { AlarmPermissionCard(
@@ -303,9 +315,10 @@ fun AlarmScreen(
                             val updated = standaloneAlarms.map {
                                 if (it.id == alarm.id) it.copy(isEnabled = isChecked) else it
                             }
-                            updateStandaloneAlarmsList(updated)
-                            val msg = if (isChecked) "Đã bật báo thức" else "Đã tắt báo thức"
-                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                            if (updateStandaloneAlarmsList(updated)) {
+                                val msg = if (isChecked) "Đã bật báo thức" else "Đã tắt báo thức"
+                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                            }
                         },
                         onClick = { editingStandaloneAlarm = alarm }
                     )
@@ -401,6 +414,43 @@ fun AlarmScreen(
                     )
                 }
             }
+
+            item {
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("Nhắc deadline", style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    TextButton(onClick = onOpenDeadline) { Text("Mở Deadline") }
+                }
+            }
+            if (deadlineReminders.isEmpty()) {
+                item {
+                    Surface(shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                        Text("Chưa có nhắc deadline đang bật.", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.fillMaxWidth().padding(TraySpace.lg))
+                    }
+                }
+            } else {
+                items(deadlineReminders, key = { "deadline_${it.taskKey}" }) { config ->
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenDeadline)
+                    ) {
+                        Column(Modifier.padding(TraySpace.lg), verticalArrangement = Arrangement.spacedBy(TraySpace.xs)) {
+                            Text(config.taskKey, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            val typeLabel = if (config.reminderType == ReminderType.ALARM) "Báo thức" else "Thông báo"
+                            val intervalLabel = if (config.reminderIntervalMinutes > 0) " · mỗi ${config.reminderIntervalMinutes} phút" else ""
+                            val sourceActive = deadlineEligibility[config.taskKey] == true
+                            Text("$typeLabel · ${config.executionDate} ${String.format(Locale.US, "%02d:%02d", config.executionHour, config.executionMinute)}$intervalLabel${if (sourceActive) "" else " · không hoạt động"}",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -412,15 +462,17 @@ fun AlarmScreen(
             onDismiss = { editingStandaloneAlarm = null },
             onSave = { updated ->
                 val updatedList = standaloneAlarms.map { if (it.id == updated.id) updated else it }
-                updateStandaloneAlarmsList(updatedList)
-                Toast.makeText(context, "Đã cập nhật báo thức", Toast.LENGTH_SHORT).show()
-                editingStandaloneAlarm = null
+                if (updateStandaloneAlarmsList(updatedList)) {
+                    Toast.makeText(context, "Đã cập nhật báo thức", Toast.LENGTH_SHORT).show()
+                    editingStandaloneAlarm = null
+                }
             },
             onDelete = {
                 val updatedList = standaloneAlarms.filter { it.id != al.id }
-                updateStandaloneAlarmsList(updatedList)
-                Toast.makeText(context, "Đã xóa báo thức", Toast.LENGTH_SHORT).show()
-                editingStandaloneAlarm = null
+                if (updateStandaloneAlarmsList(updatedList)) {
+                    Toast.makeText(context, "Đã xóa báo thức", Toast.LENGTH_SHORT).show()
+                    editingStandaloneAlarm = null
+                }
             }
         )
     }
@@ -432,9 +484,10 @@ fun AlarmScreen(
             onDismiss = { showNewStandaloneAlarmDialog = false },
             onSave = { newAlarm ->
                 val updatedList = standaloneAlarms + newAlarm
-                updateStandaloneAlarmsList(updatedList)
-                Toast.makeText(context, "Đã tạo báo thức mới", Toast.LENGTH_SHORT).show()
-                showNewStandaloneAlarmDialog = false
+                if (updateStandaloneAlarmsList(updatedList)) {
+                    Toast.makeText(context, "Đã tạo báo thức mới", Toast.LENGTH_SHORT).show()
+                    showNewStandaloneAlarmDialog = false
+                }
             },
             onDelete = null
         )
@@ -470,12 +523,13 @@ private fun AlarmSummaryCard(
     activeAlarmCount: Int,
     standaloneCount: Int,
     calendarCount: Int,
+    deadlineCount: Int,
     modifier: Modifier = Modifier
 ) {
     Column(modifier.fillMaxWidth().padding(vertical = TraySpace.sm), verticalArrangement = Arrangement.spacedBy(TraySpace.xs)) {
         Text(if (activeAlarmCount == 0) "Sẵn sàng cho ngày mới" else "$activeAlarmCount báo thức đang bật",
             style = MaterialTheme.typography.titleMedium)
-        Text("$standaloneCount cố định · $calendarCount từ lịch", style = MaterialTheme.typography.bodyMedium,
+        Text("$standaloneCount cố định · $calendarCount từ lịch · $deadlineCount deadline", style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -834,8 +888,6 @@ private fun StandaloneAlarmDialog(
     var reminderType by remember { mutableStateOf(existingAlarm?.reminderType ?: ReminderType.ALARM) }
     var leadMinutes by remember { mutableIntStateOf(existingAlarm?.leadMinutes ?: 0) }
     var reminderIntervalMinutes by remember { mutableIntStateOf(existingAlarm?.reminderIntervalMinutes ?: 0) }
-    var reminderCount by remember { mutableIntStateOf(existingAlarm?.reminderCount ?: 1) }
-    var untilDue by remember { mutableStateOf(existingAlarm?.untilDue ?: false) }
 
     val daysOfWeek = listOf(
         Pair(1, "T2"),
@@ -977,12 +1029,7 @@ private fun StandaloneAlarmDialog(
             leadMinutes = leadMinutes,
             onLeadMinutesChange = { leadMinutes = it },
             intervalMinutes = reminderIntervalMinutes,
-            onIntervalChange = { reminderIntervalMinutes = it },
-            repeatCount = reminderCount,
-            onRepeatCountChange = { reminderCount = it },
-            untilDue = untilDue,
-            onUntilDueChange = { untilDue = it },
-            untilDueLabel = "Nhắc cho tới giờ báo thức"
+            onIntervalChange = { reminderIntervalMinutes = it }
         )
 
         Spacer(modifier = Modifier.height(TraySpace.xl))
@@ -1018,8 +1065,9 @@ private fun StandaloneAlarmDialog(
                         reminderType = reminderType,
                         leadMinutes = leadMinutes,
                         reminderIntervalMinutes = reminderIntervalMinutes,
-                        reminderCount = if (reminderIntervalMinutes > 0) reminderCount.coerceAtLeast(1) else 1,
-                        untilDue = untilDue && leadMinutes > 0 && reminderIntervalMinutes > 0
+                        reminderCount = if (reminderIntervalMinutes > 0 && leadMinutes > 0)
+                            leadMinutes / reminderIntervalMinutes + 1 else 1,
+                        untilDue = leadMinutes > 0 && reminderIntervalMinutes > 0
                     )
                     onSave(alarm)
                 },
