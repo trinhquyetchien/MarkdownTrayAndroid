@@ -1,6 +1,7 @@
 package com.trinhquyetchien.markdowntray
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -44,12 +45,18 @@ import com.trinhquyetchien.markdowntray.screens.MainScreen
 import com.trinhquyetchien.markdowntray.ui.theme.MarkdownTrayTheme
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        const val EXTRA_TAB_INDEX = "extra_tab_index"
+    }
+
     private lateinit var storageManager: StorageManager
+    private var requestedTabIndex by mutableStateOf<Int?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
+        requestedTabIndex = intent?.getIntExtra(EXTRA_TAB_INDEX, -1)?.takeIf { it in 0..4 }
         storageManager = StorageManager(applicationContext)
 
         // Initialize calendar notification channel and alarms
@@ -68,15 +75,31 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    AppRoot(storageManager = storageManager, onThemeModeChanged = { themeMode = it })
+                    AppRoot(
+                        storageManager = storageManager,
+                        requestedTabIndex = requestedTabIndex,
+                        onRequestedTabConsumed = { requestedTabIndex = null },
+                        onThemeModeChanged = { themeMode = it }
+                    )
                 }
             }
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        requestedTabIndex = intent.getIntExtra(EXTRA_TAB_INDEX, -1).takeIf { it in 0..4 }
+    }
 }
 
 @Composable
-private fun AppRoot(storageManager: StorageManager, onThemeModeChanged: (ThemeMode) -> Unit) {
+private fun AppRoot(
+    storageManager: StorageManager,
+    requestedTabIndex: Int?,
+    onRequestedTabConsumed: () -> Unit,
+    onThemeModeChanged: (ThemeMode) -> Unit
+) {
     val context = LocalContext.current
     var hasStoragePermission by remember { mutableStateOf(storageManager.hasStoragePermission()) }
     var showStorageDialog by remember { mutableStateOf(!hasStoragePermission) }
@@ -98,7 +121,12 @@ private fun AppRoot(storageManager: StorageManager, onThemeModeChanged: (ThemeMo
         }
     }
 
-    MainScreen(storageManager = storageManager, onThemeModeChanged = onThemeModeChanged)
+    MainScreen(
+        storageManager = storageManager,
+        requestedTabIndex = requestedTabIndex,
+        onRequestedTabConsumed = onRequestedTabConsumed,
+        onThemeModeChanged = onThemeModeChanged
+    )
 
     // First Launch Storage Access Dialog
     if (showStorageDialog && !hasStoragePermission) {

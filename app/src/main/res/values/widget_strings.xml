@@ -9,4 +9,5 @@
     <string name="widget_deadline_tasks_text_1">Deadline</string>
     <string name="widget_deadline_tasks_text_2">0 việc</string>
     <string name="widget_deadline_tasks_text_3">Không có deadline nào</string>
+    <string name="widget_alarms_text_1">Báo thức</string>
 </resources>

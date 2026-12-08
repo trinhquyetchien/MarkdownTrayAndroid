@@ -7,43 +7,37 @@ import java.time.LocalDate
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Separate app-owned history; never writes to the user's Markdown or calendar files. */
+/** Separate app-owned history; never writes to the user's Markdown files. */
 class StreakStore(private val file: File) {
     data class State(
-        val days: Map<LocalDate, StreakDay> = emptyMap(),
-        val completedCalendarKeys: Set<String> = emptySet()
+        val days: Map<LocalDate, StreakDay> = emptyMap()
     )
 
     @Synchronized
     fun read(): State {
         if (!file.exists()) return State()
         val root = JSONObject(file.readText(Charsets.UTF_8))
-        require(root.optInt("schema", 0) == 1) { "Unsupported streak schema" }
+        val schema = root.optInt("schema", 0)
+        if (schema == 1) {
+            // Migrate from v1 (mixed calendar + markdown) by recomputing from Markdown notes only.
+            return State()
+        }
+        require(schema == 2) { "Unsupported streak schema" }
         val dayArray = root.getJSONArray("days")
         val days = buildMap {
             for (i in 0 until dayArray.length()) {
                 val item = dayArray.getJSONObject(i)
                 val date = LocalDate.parse(item.getString("date"))
-                val calendarKeys = item.optJSONArray("calendarKeys")
                 put(date, StreakDay(
                     date = date,
                     completed = item.getInt("completed"),
                     total = item.getInt("total"),
                     zoneId = item.getString("zoneId"),
-                    finalized = item.getBoolean("finalized"),
-                    calendarKeys = buildSet {
-                        if (calendarKeys != null) for (j in 0 until calendarKeys.length()) {
-                            add(calendarKeys.getString(j))
-                        }
-                    }
+                    finalized = item.getBoolean("finalized")
                 ))
             }
         }
-        val keysArray = root.getJSONArray("completedCalendarKeys")
-        val keys = buildSet {
-            for (i in 0 until keysArray.length()) add(keysArray.getString(i))
-        }
-        return State(days, keys)
+        return State(days)
     }
 
     @Synchronized
@@ -55,7 +49,7 @@ class StreakStore(private val file: File) {
     }
 
     private fun write(state: State) {
-        val root = JSONObject().put("schema", 1)
+        val root = JSONObject().put("schema", 2)
         val days = JSONArray()
         state.days.toSortedMap().values.forEach { day ->
             days.put(JSONObject()
@@ -63,11 +57,9 @@ class StreakStore(private val file: File) {
                 .put("completed", day.completed)
                 .put("total", day.total)
                 .put("zoneId", day.zoneId)
-                .put("finalized", day.finalized)
-                .put("calendarKeys", JSONArray(day.calendarKeys.sorted())))
+                .put("finalized", day.finalized))
         }
         root.put("days", days)
-        root.put("completedCalendarKeys", JSONArray(state.completedCalendarKeys.sorted()))
         file.parentFile?.mkdirs()
         val temp = File.createTempFile("streak-", ".json", file.parentFile)
         try {

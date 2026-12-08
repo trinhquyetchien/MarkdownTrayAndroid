@@ -30,13 +30,27 @@ private val destinations = listOf(
 )
 
 @Composable
-fun MainScreen(storageManager: StorageManager, modifier: Modifier = Modifier, onThemeModeChanged: (ThemeMode) -> Unit = {}) {
+fun MainScreen(
+    storageManager: StorageManager,
+    modifier: Modifier = Modifier,
+    requestedTabIndex: Int? = null,
+    onRequestedTabConsumed: () -> Unit = {},
+    onThemeModeChanged: (ThemeMode) -> Unit = {}
+) {
     val context = LocalContext.current
     var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
     var showStreak by rememberSaveable { mutableStateOf(false) }
     var streakRefreshSignal by remember { mutableIntStateOf(0) }
     val streakRepository = remember(context) { StreakRepository.fromContext(context) }
     val stateHolder = rememberSaveableStateHolder()
+
+    LaunchedEffect(requestedTabIndex) {
+        if (requestedTabIndex != null && requestedTabIndex in destinations.indices) {
+            showStreak = false
+            selectedTabIndex = requestedTabIndex
+            onRequestedTabConsumed()
+        }
+    }
 
     BackHandler(enabled = showStreak) {
         showStreak = false

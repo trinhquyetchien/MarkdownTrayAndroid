@@ -2,17 +2,14 @@ package com.trinhquyetchien.markdowntray.streak
 
 import java.time.LocalDate
 
-/** A task occurrence belongs to its scheduled local date, even if completed after midnight. */
+/** A note task belongs to its scheduled local date. */
 data class StreakTask(
     val key: String,
     val date: LocalDate,
     val title: String,
     val completed: Boolean,
-    val source: StreakTaskSource,
-    val sourceId: String
+    val lineIndex: Int
 )
-
-enum class StreakTaskSource { MARKDOWN, CALENDAR }
 
 /** A captured day is immutable once its local date has passed. Empty days are neutral. */
 data class StreakDay(
@@ -20,8 +17,7 @@ data class StreakDay(
     val completed: Int,
     val total: Int,
     val zoneId: String,
-    val finalized: Boolean,
-    val calendarKeys: Set<String> = emptySet()
+    val finalized: Boolean
 ) {
     init {
         require(completed >= 0 && total >= 0 && completed <= total)
@@ -41,17 +37,12 @@ data class StreakOverview(
 
 /**
  * Rules:
- * - Every Markdown checkbox and calendar occurrence scheduled on a local date is eligible.
- * - A recurring calendar event contributes one occurrence per applicable date, respecting
- *   its start, exclusive untilDate and exceptionDates.
- * - A day with no tasks is neutral: it neither adds to nor breaks a streak.
+ * - Only Markdown checkbox tasks in daily notes (yyyy-MM-dd.md) are eligible.
+ * - Calendar events are intentionally excluded from streak calculations.
+ * - A day with no note tasks is neutral: it neither adds to nor breaks a streak.
  * - An incomplete eligible day breaks a streak. Today's incomplete day is still in progress.
  * - Missing snapshots are unknown, not neutral, and break a streak. Historical snapshots
- *   are frozen after their date passes; later edits/deletions/rescheduling do not rewrite them.
- * - Completion after midnight belongs to the scheduled date if recorded before finalization.
- * - An explicit completion change for a captured calendar occurrence may adjust that day's
- *   completed count; unrelated edits cannot change the captured total or task membership.
- * - Captured date keys and zone IDs stay fixed across time-zone changes.
+ *   are frozen after their date passes; later edits/deletions do not rewrite them.
  */
 object StreakCalculator {
     fun calculate(days: Map<LocalDate, StreakDay>, today: LocalDate, zoneId: String): StreakOverview {

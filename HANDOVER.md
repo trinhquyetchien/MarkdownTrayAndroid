@@ -1,6 +1,6 @@
 # Handover
 
-- **Current phase**: Final release & documentation complete (`v1.1.0`).
+- **Current phase**: Final release & documentation complete (`v1.1.1`).
 - **Completed requirements**:
   1. Menu & navigation UI redesigned (`MainScreen`, `NavigationBar` / `NavigationRail`, `TrayTopBar`, `NotesListScreen` integration).
   2. Home screen widgets redesigned after `Pasted image.png` (`WidgetPresentation`, `WidgetRenderer`, `WidgetFileSync`, `widget_panel.xml`, `widget_row.xml`, `widget_bg_light.xml`, `widget_bg_dark.xml`).
@@ -25,7 +25,7 @@
   - Streak history snapshots are stored atomically in `filesDir/streak/history.json` without modifying user Markdown/JSON files.
 - **Current bugs / unresolved issues**: None in unit tests or lint; emulator ADB discovery failed inside the sandbox.
 - **Executed commands & actual test results**:
-  - `./gradlew testDebugUnitTest lintDebug assembleRelease`: 31 unit tests passed (0 failed, 0 skipped), `lintDebug` succeeded with 0 errors, `app-release.apk` (13 MB) built and verified with `apksigner verify --verbose` (APK Signature Scheme v2).
-- **Next action**: Test `MarkdownTray-v1.1.0.apk` on a physical Android device or host emulator outside the sandbox to verify gestures, widgets, and background alarms.
-- **Build and release status**: Signed release APK built and published to GitHub Release `v1.1.0`.
+  - `./gradlew testDebugUnitTest lintDebug assembleRelease`: 30 unit tests passed (0 failed, 0 skipped), `lintDebug` succeeded with 0 errors, `app-release.apk` (`v1.1.1`, `versionCode = 7`) built and verified with `apksigner verify --verbose` (APK Signature Scheme v2).
+- **Next action**: Test `MarkdownTray-v1.1.1-signed.apk` on a physical Android device to verify the 4 interactive widgets and Markdown-only Streak screen.
+- **Build and release status**: Signed release APK built and published to GitHub Release `v1.1.1`.
 - **External blockers**: Emulator process (`Pixel_8_Pro`) started inside sandbox, but `adb devices` did not detect the emulator over loopback ADB in this environment.

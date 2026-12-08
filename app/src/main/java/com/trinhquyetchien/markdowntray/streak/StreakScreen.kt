@@ -33,10 +33,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,7 +45,6 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlinx.coroutines.launch
 
 /**
  * Parent integration: `StreakScreen(repository = remember { StreakRepository.fromContext(context) })`.
@@ -68,10 +65,8 @@ fun StreakScreen(
     var overview by remember { mutableStateOf<StreakOverview?>(null) }
     var selectedTasks by remember { mutableStateOf<List<StreakTask>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
-    var generation by remember { mutableIntStateOf(0) }
-    val scope = rememberCoroutineScope()
 
-    LaunchedEffect(repository, selected, today, refreshSignal, generation) {
+    LaunchedEffect(repository, selected, today, refreshSignal) {
         try {
             val result = repository.refresh(today)
             val tasks = repository.tasksOn(selected)
@@ -118,25 +113,7 @@ fun StreakScreen(
             } else {
                 selectedTasks.forEach { task ->
                     Row(
-                        modifier = Modifier.fillMaxWidth().clickable(
-                            enabled = task.source == StreakTaskSource.CALENDAR &&
-                                !selected.isAfter(today) &&
-                                (data.days[selected]?.finalized != true ||
-                                    task.key in data.days.getValue(selected).calendarKeys)
-                        ) {
-                            scope.launch {
-                                try {
-                                    repository.setCalendarCompleted(
-                                        task.sourceId,
-                                        selected,
-                                        !task.completed
-                                    )
-                                    generation++
-                                } catch (e: Exception) {
-                                    error = e.message ?: "Không thể cập nhật công việc"
-                                }
-                            }
-                        }.padding(vertical = 8.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
@@ -152,7 +129,7 @@ fun StreakScreen(
                 }
             }
             Text(
-                "Công việc từ Markdown được đánh dấu trong trang công việc. Lịch sử ngày đã qua được giữ cố định sau khi ghi nhận.",
+                "Chỉ tính công việc trong ghi chú hằng ngày (Markdown), không tính sự kiện lịch. Lịch sử ngày đã qua được giữ cố định sau khi ghi nhận.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
