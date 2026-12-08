@@ -14,7 +14,8 @@ data class CalendarEvent(
     val exceptionDates: List<String> = emptyList(), // ["YYYY-MM-DD"]
     val untilDate: String? = null, // "YYYY-MM-DD"
     val alarmEnabled: Boolean = false,
-    val alarmLeadMinutes: Int = 0 // 0 = Đúng giờ, 5, 15, 30, 60
+    val alarmLeadMinutes: Int = 0, // 0 = Đúng giờ, 5, 15, 30, 60
+    val reminderType: ReminderType = ReminderType.ALARM
 ) {
     fun toJsonObject(): JSONObject {
         val obj = JSONObject()
@@ -39,6 +40,7 @@ data class CalendarEvent(
         }
         obj.put("alarmEnabled", alarmEnabled)
         obj.put("alarmLeadMinutes", alarmLeadMinutes)
+        obj.put("reminderType", reminderType.name)
         return obj
     }
 
@@ -73,7 +75,8 @@ data class CalendarEvent(
                 exceptionDates = eList,
                 untilDate = until,
                 alarmEnabled = obj.optBoolean("alarmEnabled", false),
-                alarmLeadMinutes = obj.optInt("alarmLeadMinutes", 0)
+                alarmLeadMinutes = obj.optInt("alarmLeadMinutes", 0),
+                reminderType = ReminderType.fromString(obj.optString("reminderType", "ALARM"))
             )
         }
     }

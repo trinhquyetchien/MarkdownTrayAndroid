@@ -820,12 +820,13 @@ private fun CalendarAlarmItemCard(
 
                 // Thời gian nhắc trước
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    val typeLabel = if (event.reminderType == ReminderType.NOTIFICATION) "Thông báo" else "Báo thức"
                     Surface(
                         shape = RoundedCornerShape(6.dp),
                         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
                     ) {
                         Text(
-                            text = leadText,
+                            text = "$typeLabel · $leadText",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.secondary,
                             fontWeight = FontWeight.SemiBold,
@@ -1091,6 +1092,7 @@ private fun CalendarAlarmDetailDialog(
 ) {
     var alarmEnabled by remember { mutableStateOf(event.alarmEnabled) }
     var alarmLeadMinutes by remember { mutableIntStateOf(event.alarmLeadMinutes) }
+    var reminderType by remember { mutableStateOf(event.reminderType) }
 
     val alarmLeadOptions = listOf(
         Pair(0, "Đúng giờ"),
@@ -1168,6 +1170,43 @@ private fun CalendarAlarmDetailDialog(
                 if (alarmEnabled) {
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
+                        text = "Hình thức nhắc:",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(
+                            ReminderType.ALARM to "Báo thức",
+                            ReminderType.NOTIFICATION to "Thông báo"
+                        ).forEach { (type, label) ->
+                            val isSelected = reminderType == type
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                                border = androidx.compose.foundation.BorderStroke(
+                                    1.dp,
+                                    if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                ),
+                                modifier = Modifier.weight(1f).heightIn(min = TraySize.touch).selectable(selected = isSelected, role = Role.RadioButton) { reminderType = type }
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
                         text = "Nhắc trước khi bắt đầu:",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Medium,
@@ -1226,7 +1265,8 @@ private fun CalendarAlarmDetailDialog(
                 onClick = {
                     val updated = event.copy(
                         alarmEnabled = alarmEnabled,
-                        alarmLeadMinutes = alarmLeadMinutes
+                        alarmLeadMinutes = alarmLeadMinutes,
+                        reminderType = reminderType
                     )
                     onSave(updated)
                 },

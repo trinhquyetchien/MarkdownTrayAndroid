@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.1.2] - 2026-12-08
+
+- Added **Báo thức / Thông báo** (`ReminderType.ALARM` vs `ReminderType.NOTIFICATION`) selector for Calendar events in both `CalendarScreen` (create/edit dialog) and `AlarmScreen` (calendar reminder edit dialog and card badge), wired through `CalendarEvent` JSON serialization and `CalendarAlarmScheduler`.
+
 ## [1.1.1] - 2026-12-08
 
 - **Interactive 4-Widget Suite**:

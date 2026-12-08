@@ -110,6 +110,7 @@ import com.trinhquyetchien.markdowntray.data.CalendarEvent
 import com.trinhquyetchien.markdowntray.data.CalendarOccurrence
 import com.trinhquyetchien.markdowntray.data.CalendarUtils
 import com.trinhquyetchien.markdowntray.data.CalendarViewMode
+import com.trinhquyetchien.markdowntray.data.ReminderType
 import com.trinhquyetchien.markdowntray.data.StorageManager
 import com.trinhquyetchien.markdowntray.ui.components.TrayChoice
 import com.trinhquyetchien.markdowntray.ui.components.TrayDialog
@@ -1131,6 +1132,7 @@ private fun EventEditDialog(
     // Tính năng Báo thức / Nhắc nhở
     var alarmEnabled by remember { mutableStateOf(existingEvent?.alarmEnabled ?: false) }
     var alarmLeadMinutes by remember { mutableIntStateOf(existingEvent?.alarmLeadMinutes ?: 0) }
+    var reminderType by remember { mutableStateOf(existingEvent?.reminderType ?: ReminderType.ALARM) }
 
     val repeatDays = remember {
         mutableStateListOf<Int>().apply {
@@ -1293,7 +1295,9 @@ private fun EventEditDialog(
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = if (alarmEnabled) "Sẽ phát chuông/rung khi đến giờ" else "Tắt nhắc nhở",
+                                text = if (!alarmEnabled) "Tắt nhắc nhở"
+                                else if (reminderType == ReminderType.ALARM) "Sẽ phát chuông/rung khi đến giờ"
+                                else "Sẽ gửi thông báo nhắc nhở",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1311,6 +1315,43 @@ private fun EventEditDialog(
                 }
 
                 if (alarmEnabled) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "Hình thức nhắc:",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(
+                            ReminderType.ALARM to "Báo thức",
+                            ReminderType.NOTIFICATION to "Thông báo"
+                        ).forEach { (type, label) ->
+                            val isSelected = reminderType == type
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                                border = androidx.compose.foundation.BorderStroke(
+                                    1.dp,
+                                    if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                ),
+                                modifier = Modifier.weight(1f).heightIn(min = TraySize.touch).selectable(selected = isSelected, role = Role.RadioButton) { reminderType = type }
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                    }
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
                         text = "Thời gian nhắc trước:",
@@ -1486,7 +1527,8 @@ private fun EventEditDialog(
                         exceptionDates = existingEvent?.exceptionDates ?: emptyList(),
                         untilDate = if (repeatDays.isNotEmpty()) repeatEndDate?.let(CalendarUtils::nextDate) else null,
                         alarmEnabled = alarmEnabled,
-                        alarmLeadMinutes = alarmLeadMinutes
+                        alarmLeadMinutes = alarmLeadMinutes,
+                        reminderType = reminderType
                     )
                     onSave(event)
                 },

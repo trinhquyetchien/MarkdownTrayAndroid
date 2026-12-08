@@ -153,10 +153,12 @@ object CalendarAlarmScheduler {
                 val displayTitle = "[Lịch] $title$leadText"
                 val requestCode = requestCodeForCalendar(ev.optString("id", "calendar_$i"))
 
+                val calendarEvent = CalendarEvent.fromJsonObject(ev)
                 setAlarm(
                     context, alarmManager, targetMs, requestCode, displayTitle, note,
                     sourceKey = sourceKey,
-                    sourceRepeating = CalendarEvent.fromJsonObject(ev).repeatDays.isNotEmpty(),
+                    sourceRepeating = calendarEvent.repeatDays.isNotEmpty(),
+                    reminderType = calendarEvent.reminderType,
                     isSnooze = snoozedMs != null
                 )
             }
