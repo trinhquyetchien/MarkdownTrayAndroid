@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.1.3] - 2026-12-08
+
+- Redesigned Calendar **Danh sách** (`CalendarViewMode.DAY`) into a multi-day agenda list matching `Pasted image (7).png`: left date column with highlighted Today badge, vertical timeline spine, and compact flat event rows (`HH:mm` + colored dot + title).
+
 ## [1.1.2] - 2026-12-08
 
 - Added **Báo thức / Thông báo** (`ReminderType.ALARM` vs `ReminderType.NOTIFICATION`) selector for Calendar events in both `CalendarScreen` (create/edit dialog) and `AlarmScreen` (calendar reminder edit dialog and card badge), wired through `CalendarEvent` JSON serialization and `CalendarAlarmScheduler`.

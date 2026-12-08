@@ -18,9 +18,11 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -267,10 +269,11 @@ fun CalendarScreen(
             // 2. NỘI DUNG THEO 2 CHẾ ĐỘ XEM: DANH SÁCH HOẶC LỊCH
             when (uiState.viewMode) {
                 CalendarViewMode.DAY -> {
-                    // Chế độ "Danh sách"
+                    // Chế độ "Danh sách" (Agenda theo mẫu Pasted image (7).png)
                     DayScheduleView(
                         selectedDateYMD = uiState.selectedYMD,
-                        occurrences = dayOccurrences,
+                        todayYMD = uiState.todayYMD,
+                        events = uiState.events,
                         onOccurrenceClick = { occ -> viewModel.setEditingOccurrence(occ) },
                         modifier = Modifier.weight(1f)
                     )
@@ -997,88 +1000,213 @@ private fun DraggableEventBlock(
 }
 
 // -------------------------------------------------------------
-// Chế độ "Danh sách": Hiển thị các công việc/sự kiện trong ngày
+// Chế độ "Danh sách": Agenda nhiều ngày tối giản theo mẫu Pasted image (7).png
 // -------------------------------------------------------------
 @Composable
 private fun DayScheduleView(
     selectedDateYMD: String,
-    occurrences: List<CalendarOccurrence>,
+    todayYMD: String,
+    events: List<CalendarEvent>,
     onOccurrenceClick: (CalendarOccurrence) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (occurrences.isEmpty()) {
+    val agendaDays = remember(selectedDateYMD, events) {
+        val sdf = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val base = runCatching { sdf.parse(selectedDateYMD) }.getOrNull() ?: Date()
+        val cal = Calendar.getInstance()
+        (0..13).mapNotNull { offset ->
+            cal.time = base
+            cal.add(Calendar.DAY_OF_MONTH, offset)
+            val ymd = sdf.format(cal.time)
+            val occs = CalendarUtils.getOccurrencesForDate(events, ymd)
+            if (offset == 0 || occs.isNotEmpty()) {
+                val dow = when (cal.get(Calendar.DAY_OF_WEEK)) {
+                    Calendar.MONDAY -> "T2"
+                    Calendar.TUESDAY -> "T3"
+                    Calendar.WEDNESDAY -> "T4"
+                    Calendar.THURSDAY -> "T5"
+                    Calendar.FRIDAY -> "T6"
+                    Calendar.SATURDAY -> "T7"
+                    Calendar.SUNDAY -> "CN"
+                    else -> ""
+                }
+                Triple(ymd, dow to cal.get(Calendar.DAY_OF_MONTH), occs)
+            } else null
+        }
+    }
+
+    val hasAnyEvent = agendaDays.any { it.third.isNotEmpty() }
+    if (!hasAnyEvent) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            TrayEmptyState(Icons.Rounded.Event, "Một ngày còn trống",
-                "Chạm + để thêm công việc hoặc lịch hẹn cho ngày này.")
+            TrayEmptyState(
+                Icons.Rounded.Event,
+                "Một ngày còn trống",
+                "Chạm + để thêm công việc hoặc lịch hẹn cho ngày này."
+            )
         }
     } else {
         LazyColumn(
-            modifier = modifier
-                .fillMaxSize()
-                .padding(horizontal = TraySpace.lg, vertical = 6.dp),
-            contentPadding = PaddingValues(bottom = TraySize.listBottom),
-            verticalArrangement = Arrangement.spacedBy(TraySpace.md)
+            modifier = modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = TraySpace.lg,
+                end = TraySpace.lg,
+                top = TraySpace.sm,
+                bottom = TraySize.listBottom
+            )
         ) {
-            items(occurrences, key = { "${it.event.id}_${it.startHour}_${it.startMinute}" }) { occ ->
-                EventCard(
-                    occurrence = occ,
-                    onClick = { onOccurrenceClick(occ) }
-                )
+            items(agendaDays, key = { it.first }) { (ymd, dayLabel, occs) ->
+                val isToday = ymd == todayYMD
+                val (weekdayShort, dayNum) = dayLabel
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min)
+                            .padding(vertical = 10.dp)
+                    ) {
+                        // Left date column
+                        Column(
+                            modifier = Modifier.width(54.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            if (isToday) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Text(
+                                            text = "H.NAY",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.surface
+                                        )
+                                        Text(
+                                            text = dayNum.toString(),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.surface
+                                        )
+                                    }
+                                }
+                            } else {
+                                Text(
+                                    text = weekdayShort,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = dayNum.toString(),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+
+                        // Vertical timeline spine
+                        Box(
+                            modifier = Modifier
+                                .padding(horizontal = 10.dp)
+                                .width(1.dp)
+                                .fillMaxHeight()
+                                .background(
+                                    if (isToday) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                )
+                        )
+
+                        // Right event rows
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            if (occs.isEmpty()) {
+                                Text(
+                                    text = "Không có sự kiện",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(vertical = 8.dp)
+                                )
+                            } else {
+                                occs.forEach { occ ->
+                                    AgendaEventRow(
+                                        occurrence = occ,
+                                        onClick = { onOccurrenceClick(occ) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                }
             }
         }
     }
 }
 
 @Composable
-private fun EventCard(
+private fun AgendaEventRow(
     occurrence: CalendarOccurrence,
     onClick: () -> Unit
 ) {
     val ev = occurrence.event
-    val eventColor = try {
-        Color(android.graphics.Color.parseColor(ev.color))
-    } catch (e: Exception) {
-        MaterialTheme.colorScheme.primary
-    }
-
-    val timeRangeStr = String.format(
-        Locale.US,
-        "%02d:%02d - %02d:%02d",
-        occurrence.startHour,
-        occurrence.startMinute,
-        occurrence.endHour,
-        occurrence.endMinute
-    )
-
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TraySpace.md)) {
-        Column(Modifier.widthIn(min = 56.dp).padding(top = TraySpace.lg)) {
-            Text(String.format(Locale.US, "%02d:%02d", occurrence.startHour, occurrence.startMinute),
-                style = MaterialTheme.typography.titleSmall)
-            Text(String.format(Locale.US, "%02d:%02d", occurrence.endHour, occurrence.endMinute),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val eventColor = remember(ev.color) {
+        try {
+            Color(android.graphics.Color.parseColor(ev.color))
+        } catch (_: Exception) {
+            Color(0xFF0F766E)
         }
-        Surface(
-            onClick = onClick,
-            modifier = Modifier.weight(1f),
-            shape = MaterialTheme.shapes.medium,
-            color = eventColor.copy(alpha = 0.10f).compositeOver(MaterialTheme.colorScheme.surface)
-        ) {
-            Column(Modifier.padding(TraySpace.lg), verticalArrangement = Arrangement.spacedBy(TraySpace.sm)) {
-                Text(ev.title, style = MaterialTheme.typography.titleMedium)
-                if (ev.note.isNotBlank()) Text(ev.note, style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (ev.alarmEnabled || occurrence.isRecurring) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(TraySpace.sm), verticalAlignment = Alignment.CenterVertically) {
-                        if (ev.alarmEnabled) {
-                            Icon(Icons.Rounded.NotificationsActive, null, modifier = Modifier.size(TraySpace.lg),
-                                tint = MaterialTheme.colorScheme.primary)
-                            Text(if (ev.alarmLeadMinutes == 0) "Đúng giờ" else "Trước ${ev.alarmLeadMinutes} phút",
-                                style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
-                        }
-                        if (occurrence.isRecurring) Icon(Icons.Rounded.Repeat, "Lặp lại", modifier = Modifier.size(TraySpace.lg))
-                    }
-                }
-            }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = String.format(Locale.US, "%02d:%02d", occurrence.startHour, occurrence.startMinute),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(44.dp)
+        )
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(eventColor)
+        )
+        Text(
+            text = ev.title,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        if (ev.alarmEnabled) {
+            Icon(
+                imageVector = Icons.Rounded.NotificationsActive,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(14.dp)
+            )
+        }
+        if (occurrence.isRecurring) {
+            Icon(
+                imageVector = Icons.Rounded.Repeat,
+                contentDescription = "Lặp lại",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(14.dp)
+            )
         }
     }
 }
