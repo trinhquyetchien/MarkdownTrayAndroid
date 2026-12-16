@@ -15,8 +15,12 @@ data class CalendarEvent(
     val untilDate: String? = null, // "YYYY-MM-DD"
     val alarmEnabled: Boolean = false,
     val alarmLeadMinutes: Int = 0, // 0 = Đúng giờ, 5, 15, 30, 60
-    val reminderType: ReminderType = ReminderType.ALARM
+    val reminderType: ReminderType = ReminderType.ALARM,
+    val reminders: List<ReminderRule> = emptyList()
 ) {
+    fun activeReminders(): List<ReminderRule> = if (!alarmEnabled) emptyList()
+        else reminders.ifEmpty { listOf(ReminderRule(reminderType, alarmLeadMinutes)) }
+
     fun toJsonObject(): JSONObject {
         val obj = JSONObject()
         obj.put("id", id)
@@ -41,6 +45,7 @@ data class CalendarEvent(
         obj.put("alarmEnabled", alarmEnabled)
         obj.put("alarmLeadMinutes", alarmLeadMinutes)
         obj.put("reminderType", reminderType.name)
+        obj.put("reminders", ReminderRule.toJsonArray(reminders))
         return obj
     }
 
@@ -76,7 +81,12 @@ data class CalendarEvent(
                 untilDate = until,
                 alarmEnabled = obj.optBoolean("alarmEnabled", false),
                 alarmLeadMinutes = obj.optInt("alarmLeadMinutes", 0),
-                reminderType = ReminderType.fromString(obj.optString("reminderType", "ALARM"))
+                reminderType = ReminderType.fromString(obj.optString("reminderType", "ALARM")),
+                reminders = if (obj.has("reminders")) ReminderRule.readAll(obj.optJSONArray("reminders"))
+                    else if (obj.optBoolean("alarmEnabled", false)) listOf(ReminderRule(
+                        ReminderType.fromString(obj.optString("reminderType", "ALARM")),
+                        obj.optInt("alarmLeadMinutes", 0).coerceAtLeast(0)
+                    )) else emptyList()
             )
         }
     }

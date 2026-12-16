@@ -252,6 +252,28 @@ class StorageManager(private val context: Context) {
         return File(context.filesDir, "deadline_reminders.json")
     }
 
+    private fun dailyTaskRemindersFile(): File = File(context.filesDir, "daily_task_reminders.json")
+
+    fun loadDailyTaskReminders(): List<DailyTaskReminder> = try {
+        val file = dailyTaskRemindersFile()
+        if (!file.exists()) emptyList() else {
+            val array = org.json.JSONArray(file.readText(Charsets.UTF_8))
+            (0 until array.length()).mapNotNull { index ->
+                array.optJSONObject(index)?.let(DailyTaskReminder::fromJsonObject)
+            }
+        }
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    fun saveDailyTaskReminder(config: DailyTaskReminder): Boolean {
+        val configs = loadDailyTaskReminders().filterNot { it.date == config.date && it.title == config.title }
+        val result = if (config.rules.isEmpty()) configs else configs + config
+        return writeText(dailyTaskRemindersFile(), org.json.JSONArray().also { array ->
+            result.forEach { array.put(it.toJsonObject()) }
+        }.toString(2))
+    }
+
     fun loadDeadlineReminders(): List<DeadlineReminderConfig> {
         val file = getDeadlineRemindersFile()
         if (!file.exists()) return emptyList()
@@ -418,7 +440,8 @@ class StorageManager(private val context: Context) {
                 val taskRegex = Regex("^(\\s*[-*]\\s*\\[[ xX]\\]\\s*)")
                 val match = taskRegex.find(oldLine)
                 if (match != null) {
-                    lines[lineIndex] = "${match.value}${newText.trim()}"
+                    val marker = Regex("\\s*<!-- calendar:[^>]+ -->$").find(oldLine)?.value.orEmpty()
+                    lines[lineIndex] = "${match.value}${newText.trim()}$marker"
                     file.writeText(lines.joinToString("\n"), Charsets.UTF_8)
                     true
                 } else false

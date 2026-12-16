@@ -71,11 +71,4 @@ class WidgetPresentationTest {
         assertEquals(WidgetRowAction.ToggleAlarm("a2"), content.rows[1].action)
     }
 
-    @Test
-    fun rowCapacityGrowsWithHeightAndNeverDropsBelowOne() {
-        assertEquals(1, WidgetPresentation.rowLimit(110))
-        assertEquals(4, WidgetPresentation.rowLimit(220))
-        assertEquals(7, WidgetPresentation.rowLimit(330))
-        assertEquals(1, WidgetPresentation.rowLimit(0))
-    }
 }

@@ -45,7 +45,7 @@ object MarkdownParser {
                 val indent = taskMatch.groupValues[1].length / 2
                 val checkChar = taskMatch.groupValues[2]
                 val isChecked = checkChar.equals("x", ignoreCase = true)
-                val taskText = taskMatch.groupValues[3]
+                val taskText = Regex("\\s*<!-- calendar:[^>]+ -->$").replace(taskMatch.groupValues[3], "")
                 nodes.add(MarkdownNode.Task(index, taskText, isChecked, indent))
                 continue
             }

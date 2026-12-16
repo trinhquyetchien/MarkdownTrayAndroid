@@ -11,13 +11,13 @@ import java.io.File
 internal object WidgetFileSync {
     private data class Watch(val path: String, val observer: FileObserver, val callback: Runnable)
     private val handler = Handler(Looper.getMainLooper())
-    private val watches = mutableMapOf<WidgetKind, Watch>()
+    private val watches = mutableMapOf<Pair<WidgetKind, String>, Watch>()
     private val activeKinds = mutableSetOf<WidgetKind>()
     private var preferences: SharedPreferences? = null
     private var preferenceListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
 
     @Synchronized
-    fun watch(context: Context, kind: WidgetKind, file: File) {
+    fun watch(context: Context, kind: WidgetKind, file: File, slot: String = "main") {
         activeKinds.add(kind)
         if (preferences == null) {
             val appContext = context.applicationContext
@@ -30,8 +30,9 @@ internal object WidgetFileSync {
             preferenceListener = listener
         }
         val path = file.absolutePath
-        if (watches[kind]?.path == path) return
-        watches.remove(kind)?.let {
+        val key = kind to slot
+        if (watches[key]?.path == path) return
+        watches.remove(key)?.let {
             handler.removeCallbacks(it.callback)
             it.observer.stopWatching()
         }
@@ -52,15 +53,17 @@ internal object WidgetFileSync {
             }
         }
         observer.startWatching()
-        watches[kind] = Watch(path, observer, callback)
+        watches[key] = Watch(path, observer, callback)
     }
 
     @Synchronized
     fun stop(kind: WidgetKind) {
         activeKinds.remove(kind)
-        watches.remove(kind)?.let {
-            handler.removeCallbacks(it.callback)
-            it.observer.stopWatching()
+        watches.keys.filter { it.first == kind }.forEach { key ->
+            watches.remove(key)?.let {
+                handler.removeCallbacks(it.callback)
+                it.observer.stopWatching()
+            }
         }
         if (activeKinds.isEmpty()) {
             preferenceListener?.let { preferences?.unregisterOnSharedPreferenceChangeListener(it) }

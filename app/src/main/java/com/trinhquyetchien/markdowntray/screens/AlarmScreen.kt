@@ -94,6 +94,7 @@ import com.trinhquyetchien.markdowntray.data.ReminderType
 import com.trinhquyetchien.markdowntray.data.StandaloneAlarm
 import com.trinhquyetchien.markdowntray.data.StorageManager
 import com.trinhquyetchien.markdowntray.ui.components.ReminderSettingsSection
+import com.trinhquyetchien.markdowntray.ui.components.MultiReminderEditor
 import com.trinhquyetchien.markdowntray.ui.components.TrayDialog
 import com.trinhquyetchien.markdowntray.ui.components.TrayEmptyState
 import com.trinhquyetchien.markdowntray.ui.components.TrayTopBar
@@ -111,6 +112,7 @@ fun AlarmScreen(
     storageManager: StorageManager,
     modifier: Modifier = Modifier,
     onOpenDeadline: () -> Unit = {},
+    syncSignal: Int = 0,
     viewModel: CalendarViewModel = viewModel(
         factory = AppViewModelFactory(LocalContext.current, storageManager)
     )
@@ -122,7 +124,12 @@ fun AlarmScreen(
     var standaloneAlarms by remember {
         mutableStateOf(storageManager.loadStandaloneAlarms())
     }
-    val deadlineReminders = remember { storageManager.loadDeadlineReminders().filter { it.reminderEnabled } }
+    var deadlineReminders by remember { mutableStateOf(storageManager.loadDeadlineReminders().filter { it.reminderEnabled }) }
+    LaunchedEffect(syncSignal) {
+        viewModel.loadEvents()
+        standaloneAlarms = storageManager.loadStandaloneAlarms()
+        deadlineReminders = storageManager.loadDeadlineReminders().filter { it.reminderEnabled }
+    }
     val deadlineEligibility = remember(deadlineReminders) {
         deadlineReminders.associate { it.taskKey to
             CalendarAlarmScheduler.isSourceEligible(storageManager, "deadline:${it.taskKey}") }
@@ -442,7 +449,9 @@ fun AlarmScreen(
                     ) {
                         Column(Modifier.padding(TraySpace.lg), verticalArrangement = Arrangement.spacedBy(TraySpace.xs)) {
                             Text(config.taskKey, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            val typeLabel = if (config.reminderType == ReminderType.ALARM) "Báo thức" else "Thông báo"
+                            val typeLabel = config.activeReminders().joinToString(" + ") {
+                                if (it.type == ReminderType.ALARM) "Báo thức" else "Thông báo"
+                            }
                             val intervalLabel = if (config.reminderIntervalMinutes > 0) " · mỗi ${config.reminderIntervalMinutes} phút" else ""
                             val sourceActive = deadlineEligibility[config.taskKey] == true
                             Text("$typeLabel · ${config.executionDate} ${String.format(Locale.US, "%02d:%02d", config.executionHour, config.executionMinute)}$intervalLabel${if (sourceActive) "" else " · không hoạt động"}",
@@ -820,7 +829,9 @@ private fun CalendarAlarmItemCard(
 
                 // Thời gian nhắc trước
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    val typeLabel = if (event.reminderType == ReminderType.NOTIFICATION) "Thông báo" else "Báo thức"
+                    val typeLabel = event.activeReminders().joinToString(" + ") {
+                        if (it.type == ReminderType.NOTIFICATION) "Thông báo" else "Báo thức"
+                    }
                     Surface(
                         shape = RoundedCornerShape(6.dp),
                         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
@@ -1093,6 +1104,7 @@ private fun CalendarAlarmDetailDialog(
     var alarmEnabled by remember { mutableStateOf(event.alarmEnabled) }
     var alarmLeadMinutes by remember { mutableIntStateOf(event.alarmLeadMinutes) }
     var reminderType by remember { mutableStateOf(event.reminderType) }
+    var reminders by remember { mutableStateOf(event.activeReminders()) }
 
     val alarmLeadOptions = listOf(
         Pair(0, "Đúng giờ"),
@@ -1139,110 +1151,7 @@ private fun CalendarAlarmDetailDialog(
 
         Spacer(modifier = Modifier.height(TraySpace.lg))
 
-        Surface(
-            shape = MaterialTheme.shapes.small,
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "Bật chuông báo thức",
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Switch(
-                        checked = alarmEnabled,
-                        onCheckedChange = { alarmEnabled = it },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                            checkedTrackColor = MaterialTheme.colorScheme.primary
-                        )
-                    )
-                }
-
-                if (alarmEnabled) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = "Hình thức nhắc:",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        listOf(
-                            ReminderType.ALARM to "Báo thức",
-                            ReminderType.NOTIFICATION to "Thông báo"
-                        ).forEach { (type, label) ->
-                            val isSelected = reminderType == type
-                            Surface(
-                                shape = MaterialTheme.shapes.small,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                                border = androidx.compose.foundation.BorderStroke(
-                                    1.dp,
-                                    if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                                ),
-                                modifier = Modifier.weight(1f).heightIn(min = TraySize.touch).selectable(selected = isSelected, role = Role.RadioButton) { reminderType = type }
-                            ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = "Nhắc trước khi bắt đầu:",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        alarmLeadOptions.forEach { (mins, label) ->
-                            val isSelected = alarmLeadMinutes == mins
-                            Surface(
-                                shape = MaterialTheme.shapes.small,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                                border = androidx.compose.foundation.BorderStroke(
-                                    1.dp,
-                                    if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                                ),
-                                modifier = Modifier.heightIn(min = TraySize.touch).selectable(selected = isSelected, role = Role.RadioButton) { alarmLeadMinutes = mins }
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        MultiReminderEditor(reminders, { reminders = it })
 
         Spacer(modifier = Modifier.height(TraySpace.xl))
 
@@ -1264,9 +1173,10 @@ private fun CalendarAlarmDetailDialog(
             Button(
                 onClick = {
                     val updated = event.copy(
-                        alarmEnabled = alarmEnabled,
+                        alarmEnabled = reminders.isNotEmpty(),
                         alarmLeadMinutes = alarmLeadMinutes,
-                        reminderType = reminderType
+                        reminderType = reminderType,
+                        reminders = reminders
                     )
                     onSave(updated)
                 },

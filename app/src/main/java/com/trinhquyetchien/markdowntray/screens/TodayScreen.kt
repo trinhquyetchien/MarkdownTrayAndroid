@@ -38,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -60,12 +61,14 @@ fun TodayScreen(
     storageManager: StorageManager,
     modifier: Modifier = Modifier,
     onOpenStreak: () -> Unit = {},
+    syncSignal: Int = 0,
     viewModel: TodayViewModel = viewModel(
         factory = AppViewModelFactory(androidx.compose.ui.platform.LocalContext.current, storageManager)
     )
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
+    LaunchedEffect(syncSignal) { viewModel.loadContent() }
 
     val isViewingToday = uiState.selectedDateStr == uiState.todayDateStr
 
@@ -183,10 +186,6 @@ fun TodayScreen(
                 } else {
                     Toast.makeText(context, "Lỗi lưu ghi chú", Toast.LENGTH_SHORT).show()
                 }
-            },
-            onRefresh = {
-                viewModel.loadContent()
-                Toast.makeText(context, "Đã kiểm tra đồng bộ", Toast.LENGTH_SHORT).show()
             },
             onDeleteTask = { lineIndex ->
                 val success = viewModel.deleteTask(lineIndex)

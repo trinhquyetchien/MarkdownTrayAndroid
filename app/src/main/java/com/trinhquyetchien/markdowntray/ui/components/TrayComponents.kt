@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.trinhquyetchien.markdowntray.data.ReminderType
+import com.trinhquyetchien.markdowntray.data.ReminderRule
 import com.trinhquyetchien.markdowntray.ui.theme.TraySpace
 import com.trinhquyetchien.markdowntray.ui.theme.TraySize
 
@@ -90,6 +91,55 @@ fun TrayChoice(label: String, selected: Boolean, onClick: () -> Unit, modifier: 
         Box(Modifier.padding(horizontal = TraySpace.md, vertical = TraySpace.sm), contentAlignment = Alignment.Center) {
             Text(label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
         }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun MultiReminderEditor(
+    rules: List<ReminderRule>,
+    onChange: (List<ReminderRule>) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var type by remember { mutableStateOf(ReminderType.ALARM) }
+    var minutes by remember { mutableStateOf(0) }
+    var customMinutes by remember { mutableStateOf("") }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(TraySpace.sm)) {
+        Text("Các mốc nhắc", style = MaterialTheme.typography.titleSmall)
+        rules.sortedWith(compareBy({ it.leadMinutes }, { it.type.name })).forEach { rule ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${if (rule.type == ReminderType.ALARM) "Báo thức" else "Thông báo"} · ${if (rule.leadMinutes == 0) "Đúng giờ" else "Trước ${rule.leadMinutes} phút"}",
+                    modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium
+                )
+                TextButton(onClick = { onChange(rules - rule) }) { Text("Xóa") }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(TraySpace.sm)) {
+            TrayChoice("Báo thức", type == ReminderType.ALARM, { type = ReminderType.ALARM }, Modifier.weight(1f))
+            TrayChoice("Thông báo", type == ReminderType.NOTIFICATION, { type = ReminderType.NOTIFICATION }, Modifier.weight(1f))
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(TraySpace.xs)) {
+            listOf(0, 5, 15, 30, 60, 120, 1440).forEach { value ->
+                TrayChoice(if (value == 0) "Đúng giờ" else "$value phút", minutes == value,
+                    { minutes = value; customMinutes = "" })
+            }
+        }
+        OutlinedTextField(
+            value = customMinutes,
+            onValueChange = { value ->
+                customMinutes = value.filter(Char::isDigit).take(5)
+                customMinutes.toIntOrNull()?.let { minutes = it }
+            },
+            label = { Text("Số phút trước (tùy chọn)") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Button(onClick = {
+            val rule = ReminderRule(type, minutes)
+            onChange((rules + rule).distinct())
+        }) { Text("Thêm mốc nhắc") }
     }
 }
 

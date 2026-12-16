@@ -51,6 +51,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -88,6 +89,10 @@ fun NotesListScreen(
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
+    LaunchedEffect(Unit) {
+        viewModel.refreshList()
+        viewModel.refreshActiveNote()
+    }
 
     // Handle Back Press to navigate up directories if inside subfolder or close modal
     BackHandler(enabled = uiState.currentFolder.absolutePath != uiState.rootFolder.absolutePath || onClose != null) {
@@ -328,10 +333,6 @@ fun NotesListScreen(
                         if (success) {
                             Toast.makeText(context, "Đã lưu ghi chú", Toast.LENGTH_SHORT).show()
                         }
-                    },
-                    onRefresh = {
-                        viewModel.refreshActiveNote()
-                        Toast.makeText(context, "Đã làm mới ghi chú", Toast.LENGTH_SHORT).show()
                     },
                     onDeleteTask = { lineIndex ->
                         viewModel.deleteTask(lineIndex)

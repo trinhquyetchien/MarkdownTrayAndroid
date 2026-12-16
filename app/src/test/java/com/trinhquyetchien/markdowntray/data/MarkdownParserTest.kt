@@ -7,6 +7,13 @@ import org.junit.Test
 class MarkdownParserTest {
 
     @Test
+    fun calendarMetadataIsHiddenFromDailyTaskText() {
+        val task = MarkdownParser.parse("- [ ] Review ⏰ 10:00-11:00 <!-- calendar:repeat-1 -->")
+            .single() as MarkdownNode.Task
+        assertEquals("Review ⏰ 10:00-11:00", task.text)
+    }
+
+    @Test
     fun testParseHeaders() {
         val md = """
             # Header 1

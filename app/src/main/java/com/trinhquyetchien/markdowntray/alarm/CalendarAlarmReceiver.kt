@@ -47,6 +47,7 @@ class CalendarAlarmReceiver : BroadcastReceiver() {
             }
             CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
             if (!sourceRepeating) CalendarAlarmScheduler.cancelAlarm(context, notificationId)
+            context.sendBroadcast(Intent(ACTION_ALARM_HANDLED).setPackage(context.packageName).putExtra(EXTRA_ID, notificationId))
             return
         }
 
@@ -54,6 +55,7 @@ class CalendarAlarmReceiver : BroadcastReceiver() {
             AlarmSoundService.stop(context)
             val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             notificationManager.cancel(notificationId)
+            context.sendBroadcast(Intent(ACTION_ALARM_HANDLED).setPackage(context.packageName).putExtra(EXTRA_ID, notificationId))
 
             val snoozeMs = System.currentTimeMillis() + 5 * 60 * 1000L
             if (sourceKey != null) {
@@ -80,6 +82,7 @@ class CalendarAlarmReceiver : BroadcastReceiver() {
                     notificationId,
                     title,
                     "$note (Báo lại)",
+                    reminderType = ReminderType.fromString(intent.getStringExtra(EXTRA_REMINDER_TYPE)),
                     sourceKey = sourceKey,
                     sourceRepeating = sourceRepeating
                 )
@@ -113,7 +116,9 @@ class CalendarAlarmReceiver : BroadcastReceiver() {
             storageManager.setStandaloneAlarmEnabled(standaloneId, false)
         }
         // Queue the next occurrence for repeating calendar/standalone alarms.
-        CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
+        if (sourceRepeating || standaloneRepeating) {
+            CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
+        }
 
         // Queue follow-up reminder if more attempts remain
         if (attempt < repeatCount && intervalMinutes > 0) {
@@ -142,21 +147,19 @@ class CalendarAlarmReceiver : BroadcastReceiver() {
         // Make sure the notification channels are ready
         CalendarAlarmScheduler.createNotificationChannel(context)
 
-        // Intent to open app when clicking notification
-        val openAppIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val fullScreenPendingIntent = PendingIntent.getActivity(
-            context,
-            notificationId,
-            openAppIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
         val attemptSuffix = if (repeatCount > 1) " (Lần $attempt/$repeatCount)" else ""
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         if (reminderType == ReminderType.NOTIFICATION) {
+            val openAppIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            val openAppPendingIntent = PendingIntent.getActivity(
+                context,
+                notificationId,
+                openAppIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
             val notification = NotificationCompat.Builder(context, CalendarAlarmScheduler.NOTIFICATION_CHANNEL_ID)
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setContentTitle("🔔 $title$attemptSuffix")
@@ -165,7 +168,7 @@ class CalendarAlarmReceiver : BroadcastReceiver() {
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setAutoCancel(true)
-                .setContentIntent(fullScreenPendingIntent)
+                .setContentIntent(openAppPendingIntent)
                 .build()
             notificationManager.notify(notificationId, notification)
             return
@@ -204,6 +207,21 @@ class CalendarAlarmReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val alarmScreenIntent = Intent(context, AlarmActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            putExtra(EXTRA_ID, notificationId)
+            putExtra(EXTRA_TITLE, title + attemptSuffix)
+            putExtra(EXTRA_NOTE, note)
+            putExtra(AlarmActivity.EXTRA_DISMISS_INTENT, dismissPendingIntent)
+            putExtra(AlarmActivity.EXTRA_SNOOZE_INTENT, snoozePendingIntent)
+        }
+        val fullScreenPendingIntent = PendingIntent.getActivity(
+            context,
+            notificationId,
+            alarmScreenIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         val notification = NotificationCompat.Builder(context, CalendarAlarmScheduler.CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("⏰ $title$attemptSuffix")
@@ -225,6 +243,7 @@ class CalendarAlarmReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_DISMISS = "com.trinhquyetchien.markdowntray.ACTION_DISMISS_ALARM"
         const val ACTION_SNOOZE = "com.trinhquyetchien.markdowntray.ACTION_SNOOZE_ALARM"
+        const val ACTION_ALARM_HANDLED = "com.trinhquyetchien.markdowntray.ACTION_ALARM_HANDLED"
         const val EXTRA_TITLE = "extra_title"
         const val EXTRA_NOTE = "extra_note"
         const val EXTRA_ID = "extra_id"

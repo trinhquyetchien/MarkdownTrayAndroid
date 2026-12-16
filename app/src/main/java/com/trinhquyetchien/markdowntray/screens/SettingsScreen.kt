@@ -1,6 +1,11 @@
 package com.trinhquyetchien.markdowntray.screens
 
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -73,6 +78,7 @@ fun SettingsScreen(
     storageManager: StorageManager,
     modifier: Modifier = Modifier,
     onThemeModeChanged: (ThemeMode) -> Unit = {},
+    onSync: () -> Unit = {},
     viewModel: SettingsViewModel = viewModel(
         factory = AppViewModelFactory(LocalContext.current, storageManager)
     )
@@ -86,6 +92,18 @@ fun SettingsScreen(
     var calendarFile by remember { mutableStateOf(uiState.calendarFile) }
     var themeMode by remember { mutableStateOf(storageManager.themeMode) }
     var pathsExpanded by remember { mutableStateOf(false) }
+    val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    var canShowFullScreenAlarms by remember {
+        mutableStateOf(Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
+            notificationManager.canUseFullScreenIntent())
+    }
+    val fullScreenPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            canShowFullScreenAlarms = notificationManager.canUseFullScreenIntent()
+        }
+    }
 
     LaunchedEffect(uiState) {
         notesRootDir = uiState.notesRootDir
@@ -159,18 +177,6 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.headlineMedium
                 )
             },
-            actions = {
-                IconButton(onClick = {
-                    viewModel.refreshPermission()
-                    Toast.makeText(context, "Đã làm mới trạng thái", Toast.LENGTH_SHORT).show()
-                }) {
-                    Icon(
-                        imageVector = Icons.Rounded.Sync,
-                        contentDescription = "Đồng bộ / Làm mới",
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
-            },
             colors = TopAppBarDefaults.topAppBarColors(
                 containerColor = MaterialTheme.colorScheme.background
             )
@@ -184,6 +190,31 @@ fun SettingsScreen(
                 .padding(TraySpace.lg),
             verticalArrangement = Arrangement.spacedBy(TraySpace.lg)
         ) {
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(TraySpace.lg),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Rounded.Sync, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(modifier = Modifier.width(TraySpace.md))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Đồng bộ dữ liệu", style = MaterialTheme.typography.titleMedium)
+                        Text("Đọc lại các tệp trên thiết bị và cập nhật lịch, báo thức, widget.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Button(onClick = {
+                        viewModel.refreshPermission()
+                        onSync()
+                        Toast.makeText(context, "Đã làm mới dữ liệu trên thiết bị", Toast.LENGTH_SHORT).show()
+                    }) { Text("Đồng bộ") }
+                }
+            }
+
             Surface(
                 shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -254,6 +285,49 @@ fun SettingsScreen(
                         contentDescription = "Mở",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+            }
+
+            // Full-screen alarm access on Android 14+.
+            if (!canShowFullScreenAlarms) {
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(TraySpace.lg),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Warning,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(end = TraySpace.md)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Bật báo thức toàn màn hình", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "Cho phép màn hình báo thức hiện khi đến giờ, kể cả lúc khóa máy.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(TraySpace.sm))
+                        Button(
+                            shape = MaterialTheme.shapes.small,
+                            onClick = {
+                                try {
+                                    fullScreenPermissionLauncher.launch(
+                                        Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                                            Uri.parse("package:${context.packageName}"))
+                                    )
+                                } catch (_: Exception) {
+                                    Toast.makeText(context, "Không mở được cài đặt quyền", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        ) { Text("Cấp quyền") }
+                    }
                 }
             }
 

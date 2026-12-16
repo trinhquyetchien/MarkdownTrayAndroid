@@ -30,8 +30,6 @@ internal data class WidgetContent(
 )
 
 internal object WidgetPresentation {
-    fun rowLimit(heightDp: Int): Int = ((heightDp - 82) / 34).coerceIn(1, 8)
-
     fun todayNotes(nodes: List<MarkdownNode>): WidgetContent {
         val all = nodes.filterIsInstance<MarkdownNode.Task>()
         val pending = all.count { !it.isChecked }

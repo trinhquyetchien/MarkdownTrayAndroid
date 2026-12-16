@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -51,7 +52,7 @@ import com.trinhquyetchien.markdowntray.data.DeadlineReminderConfig
 import com.trinhquyetchien.markdowntray.data.MarkdownNode
 import com.trinhquyetchien.markdowntray.data.ReminderType
 import com.trinhquyetchien.markdowntray.data.StorageManager
-import com.trinhquyetchien.markdowntray.ui.components.ReminderSettingsSection
+import com.trinhquyetchien.markdowntray.ui.components.MultiReminderEditor
 import com.trinhquyetchien.markdowntray.ui.components.TrayChoice
 import com.trinhquyetchien.markdowntray.ui.components.TrayDialog
 import com.trinhquyetchien.markdowntray.ui.components.TrayTopBar
@@ -68,12 +69,14 @@ import java.util.Locale
 fun DeadlineScreen(
     storageManager: StorageManager,
     modifier: Modifier = Modifier,
+    syncSignal: Int = 0,
     viewModel: DeadlineViewModel = viewModel(
         factory = AppViewModelFactory(LocalContext.current, storageManager)
     )
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
+    LaunchedEffect(syncSignal) { viewModel.loadContent() }
     var configuringTask by remember { mutableStateOf<MarkdownNode.Task?>(null) }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -118,10 +121,6 @@ fun DeadlineScreen(
                     Toast.makeText(context, "Lỗi lưu ghi chú", Toast.LENGTH_SHORT).show()
                 }
             },
-            onRefresh = {
-                viewModel.loadContent()
-                Toast.makeText(context, "Đã kiểm tra đồng bộ", Toast.LENGTH_SHORT).show()
-            },
             onDeleteTask = { lineIndex ->
                 val success = viewModel.deleteTask(lineIndex)
                 if (success) {
@@ -151,16 +150,9 @@ fun DeadlineScreen(
                     val timePart = String.format(Locale.US, "%02d:%02d", cfg.executionHour, cfg.executionMinute)
                     add("Thực hiện: $shortDate $timePart")
                     if (cfg.reminderEnabled) {
-                        val typeLabel = if (cfg.reminderType == ReminderType.ALARM) "Báo thức" else "Thông báo"
-                        val leadLabel = if (cfg.leadMinutes > 0) " · Trước ${cfg.leadMinutes}p" else ""
-                        val freqLabel = when {
-                            cfg.untilDue && cfg.leadMinutes > 0 && cfg.reminderIntervalMinutes > 0 ->
-                                " · Đến hạn (mỗi ${cfg.reminderIntervalMinutes}p)"
-                            cfg.reminderIntervalMinutes > 0 && cfg.reminderCount > 1 ->
-                                " · ${cfg.reminderCount} lần / ${cfg.reminderIntervalMinutes}p"
-                            else -> ""
+                        cfg.activeReminders().forEach { rule ->
+                            add("${if (rule.type == ReminderType.ALARM) "Báo thức" else "Thông báo"} · ${if (rule.leadMinutes == 0) "Đúng giờ" else "Trước ${rule.leadMinutes}p"}")
                         }
-                        add("$typeLabel$leadLabel$freqLabel")
                     }
                 }
             },
@@ -216,9 +208,7 @@ private fun DeadlineDetailDialog(
     var executionHour by remember { mutableIntStateOf(existingConfig?.executionHour ?: 9) }
     var executionMinute by remember { mutableIntStateOf(existingConfig?.executionMinute ?: 0) }
     var reminderEnabled by remember { mutableStateOf(existingConfig?.reminderEnabled ?: true) }
-    var reminderType by remember { mutableStateOf(existingConfig?.reminderType ?: ReminderType.NOTIFICATION) }
-    var leadMinutes by remember { mutableIntStateOf(existingConfig?.leadMinutes ?: 0) }
-    var reminderIntervalMinutes by remember { mutableIntStateOf(existingConfig?.reminderIntervalMinutes ?: 0) }
+    var reminders by remember { mutableStateOf(existingConfig?.activeReminders() ?: emptyList()) }
 
     TrayDialog(onDismiss = onDismiss) {
         Row(
@@ -347,30 +337,8 @@ private fun DeadlineDetailDialog(
         }
 
         if (reminderEnabled) {
-            val deadlineMillis = remember(executionDate, executionHour, executionMinute) {
-                runCatching {
-                    val cal = Calendar.getInstance()
-                    val parsed = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).parse(executionDate)
-                    if (parsed != null) {
-                        cal.time = parsed
-                    }
-                    cal.set(Calendar.HOUR_OF_DAY, executionHour)
-                    cal.set(Calendar.MINUTE, executionMinute)
-                    cal.set(Calendar.SECOND, 0)
-                    cal.set(Calendar.MILLISECOND, 0)
-                    cal.timeInMillis
-                }.getOrNull()
-            }
             Spacer(modifier = Modifier.height(TraySpace.md))
-            ReminderSettingsSection(
-                reminderType = reminderType,
-                onReminderTypeChange = { reminderType = it },
-                leadMinutes = leadMinutes,
-                onLeadMinutesChange = { leadMinutes = it },
-                intervalMinutes = reminderIntervalMinutes,
-                onIntervalChange = { reminderIntervalMinutes = it },
-                deadlineTimeMillis = deadlineMillis
-            )
+            MultiReminderEditor(reminders, { reminders = it })
         }
 
         Spacer(modifier = Modifier.height(TraySpace.xl))
@@ -397,13 +365,13 @@ private fun DeadlineDetailDialog(
                             executionDate = executionDate,
                             executionHour = executionHour,
                             executionMinute = executionMinute,
-                            reminderEnabled = reminderEnabled,
-                            reminderType = reminderType,
-                            leadMinutes = leadMinutes,
-                            reminderIntervalMinutes = reminderIntervalMinutes,
-                            reminderCount = if (reminderIntervalMinutes > 0 && leadMinutes > 0)
-                                leadMinutes / reminderIntervalMinutes + 1 else 1,
-                            untilDue = leadMinutes > 0 && reminderIntervalMinutes > 0
+                            reminderEnabled = reminderEnabled && reminders.isNotEmpty(),
+                            reminderType = reminders.firstOrNull()?.type ?: ReminderType.NOTIFICATION,
+                            leadMinutes = 0,
+                            reminderIntervalMinutes = 0,
+                            reminderCount = 1,
+                            untilDue = false,
+                            reminders = reminders
                         )
                     )
                 },

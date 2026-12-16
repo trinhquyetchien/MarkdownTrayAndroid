@@ -2,6 +2,8 @@ package com.trinhquyetchien.markdowntray.viewmodel
 
 import androidx.lifecycle.ViewModel
 import com.trinhquyetchien.markdowntray.data.DirectoryObserver
+import com.trinhquyetchien.markdowntray.data.CalendarRepository
+import com.trinhquyetchien.markdowntray.data.DailyTaskCalendarRepository
 import com.trinhquyetchien.markdowntray.data.OverdueTask
 import com.trinhquyetchien.markdowntray.data.OverdueTaskManager
 import com.trinhquyetchien.markdowntray.data.StorageManager
@@ -61,6 +63,10 @@ class TodayViewModel(
         if (state.selectedDateStr == state.todayDateStr && (!targetFile.exists() || targetFile.length() == 0L)) {
             targetFile = storageManager.ensureTodayFileExists()
         }
+        DailyTaskCalendarRepository.materialize(
+            File(storageManager.dailyNotesDir), state.selectedDateStr,
+            CalendarRepository.loadEvents(storageManager.getCalendarFile())
+        )
 
         val content = if (targetFile.exists()) storageManager.readText(targetFile) else ""
         val sync = storageManager.getFileSyncInfo(targetFile)
@@ -144,6 +150,19 @@ class TodayViewModel(
 
     fun deleteTask(lineIndex: Int): Boolean {
         val file = File(storageManager.dailyNotesDir, "${_uiState.value.selectedDateStr}.md")
+        val marker = runCatching {
+            Regex("<!-- calendar:([^>]+) -->").find(file.readLines(Charsets.UTF_8).getOrNull(lineIndex).orEmpty())
+                ?.groupValues?.get(1)
+        }.getOrNull()
+        val templates = if (marker != null) CalendarRepository.loadEvents(storageManager.getCalendarFile()) else emptyList()
+        val template = templates.firstOrNull { it.id == marker }
+        if (template != null) {
+            val updated = if (template.repeatDays.isEmpty()) templates.filterNot { it.id == template.id }
+                else templates.map {
+                    if (it.id == template.id) it.copy(exceptionDates = (it.exceptionDates + _uiState.value.selectedDateStr).distinct()) else it
+                }
+            if (!CalendarRepository.saveEvents(storageManager.getCalendarFile(), updated)) return false
+        }
         val success = storageManager.deleteTask(file, lineIndex)
         if (success) loadContent()
         return success

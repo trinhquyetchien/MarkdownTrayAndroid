@@ -15,6 +15,7 @@ Companion Android app for [MarkdownTray](https://github.com/trinhquyetchien/Mark
   - Tự động đồng bộ hai chiều trực tiếp với tệp `calendar.json` tương thích hoàn toàn với bản Linux.
 - 🔔 **Hệ thống nhắc nhở thông minh (Event Alarms & Notifications):**
   - Đặt lịch báo thức chính xác bằng Android `AlarmManager`.
+  - Task trong lịch, task Markdown hằng ngày và deadline có thể có nhiều mốc nhắc trước giờ thực hiện; mỗi mốc chọn độc lập báo thức hoặc thông báo.
   - Tự động phục hồi và kích hoạt lại lịch nhắc nhở sau khi thiết bị khởi động lại (`BOOT_COMPLETED`).
 - 📝 **Trình xem & Soạn thảo Markdown (Live Editor & Viewer):**
   - **Interactive Checkbox:** Chạm để hoàn thành task `[ ]` -> `[x]` ngay trên giao diện xem, tự động cập nhật vào tệp `.md`.
@@ -22,6 +23,7 @@ Companion Android app for [MarkdownTray](https://github.com/trinhquyetchien/Mark
   - Thanh công cụ định dạng nhanh khi gõ nội dung (H1-H3, Todo, Bold, Code, v.v.).
 - 📆 **Ghi chú Hôm nay & Deadline:**
   - Truy cập 1-chạm vào nhật ký hằng ngày (`Daily/YYYY-MM-DD.md`).
+  - Task `- [ ]` trong ghi chú hằng ngày cũng hiện trên lịch cùng ngày. Chỉnh giờ trên lịch sẽ lưu vào chính dòng Markdown, ví dụ `- [ ] Họp nhóm ⏰ 09:00-10:00`. Task chưa có giờ hiện ở khung 09:00-10:00 cho đến khi đặt giờ.
   - Quản lý hạn chót công việc tập trung tại (`Daily/Deadline.md`).
 - 📁 **Quản lý tệp & Thư mục tùy chỉnh (File Manager & Custom Menus):**
   - Quản lý danh mục ghi chú theo dự án tương tự các menu trên phiên bản Linux.

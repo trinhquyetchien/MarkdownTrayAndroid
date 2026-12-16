@@ -57,6 +57,7 @@ import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -112,8 +113,12 @@ import com.trinhquyetchien.markdowntray.data.CalendarEvent
 import com.trinhquyetchien.markdowntray.data.CalendarOccurrence
 import com.trinhquyetchien.markdowntray.data.CalendarUtils
 import com.trinhquyetchien.markdowntray.data.CalendarViewMode
+import com.trinhquyetchien.markdowntray.data.DailyTaskCalendarRepository
+import com.trinhquyetchien.markdowntray.data.DailyTaskReminder
+import com.trinhquyetchien.markdowntray.data.ReminderRule
 import com.trinhquyetchien.markdowntray.data.ReminderType
 import com.trinhquyetchien.markdowntray.data.StorageManager
+import com.trinhquyetchien.markdowntray.ui.components.MultiReminderEditor
 import com.trinhquyetchien.markdowntray.ui.components.TrayChoice
 import com.trinhquyetchien.markdowntray.ui.components.TrayDialog
 import com.trinhquyetchien.markdowntray.ui.components.TrayEmptyState
@@ -153,12 +158,14 @@ private fun snapQuarterHour(minutes: Float): Int =
 fun CalendarScreen(
     storageManager: StorageManager,
     modifier: Modifier = Modifier,
+    syncSignal: Int = 0,
     viewModel: CalendarViewModel = viewModel(
         factory = AppViewModelFactory(LocalContext.current, storageManager)
     )
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
+    LaunchedEffect(syncSignal) { viewModel.loadEvents() }
 
     val dayOccurrences = remember(uiState.events, uiState.selectedYMD) {
         CalendarUtils.getOccurrencesForDate(uiState.events, uiState.selectedYMD)
@@ -311,8 +318,8 @@ fun CalendarScreen(
                                 }
                                 showRecurringChoiceDialog = true
                             } else {
-                                viewModel.updateEvent(updated)
-                                Toast.makeText(context, "Đã cập nhật giờ sự kiện", Toast.LENGTH_SHORT).show()
+                                val success = viewModel.updateEvent(updated, occ.event)
+                                Toast.makeText(context, if (success) "Đã cập nhật giờ" else "Không thể cập nhật giờ", Toast.LENGTH_SHORT).show()
                             }
                         },
                         onCreateEventAtTime = { hour, minute ->
@@ -353,6 +360,38 @@ fun CalendarScreen(
         val occ = uiState.editingOccurrence!!
         val isNewFromTimeline = occ.event.title.isEmpty()
 
+        if (DailyTaskCalendarRepository.isDailyTask(occ.event)) {
+            DailyTaskTimeDialog(
+                event = occ.event,
+                initialRules = storageManager.loadDailyTaskReminders().firstOrNull {
+                    it.date == occ.occurrenceDate && it.title == occ.event.title
+                }?.rules ?: emptyList(),
+                initialRepeatDays = viewModel.repeatDaysForDailyTask(occ.event),
+                onDismiss = { viewModel.setEditingOccurrence(null) },
+                onSave = { updated, rules, repeatDays ->
+                    val changed = viewModel.updateEvent(updated, occ.event)
+                    val success = changed && viewModel.setDailyTaskRepeat(updated, repeatDays)
+                    if (success) {
+                        if (updated.title != occ.event.title) {
+                            storageManager.saveDailyTaskReminder(DailyTaskReminder(occ.occurrenceDate, occ.event.title, emptyList()))
+                        }
+                        storageManager.saveDailyTaskReminder(DailyTaskReminder(occ.occurrenceDate, updated.title, rules))
+                        com.trinhquyetchien.markdowntray.alarm.CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
+                    }
+                    Toast.makeText(context, if (success) "Đã cập nhật task" else "Không thể cập nhật task", Toast.LENGTH_SHORT).show()
+                    if (success) viewModel.setEditingOccurrence(null)
+                },
+                onDelete = {
+                    val success = viewModel.deleteEvent(occ.event.id)
+                    if (success) {
+                        storageManager.saveDailyTaskReminder(DailyTaskReminder(occ.occurrenceDate, occ.event.title, emptyList()))
+                        com.trinhquyetchien.markdowntray.alarm.CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
+                    }
+                    Toast.makeText(context, if (success) "Đã xóa task" else "Không thể xóa task", Toast.LENGTH_SHORT).show()
+                    if (success) viewModel.setEditingOccurrence(null)
+                }
+            )
+        } else {
         EventEditDialog(
             initialDateYMD = occ.occurrenceDate,
             existingEvent = if (isNewFromTimeline) null else occ.event,
@@ -412,6 +451,7 @@ fun CalendarScreen(
                 }
             }
         )
+        }
 
         if (showRecurringChoiceDialog && pendingAction != null) {
             AlertDialog(
@@ -1211,6 +1251,84 @@ private fun AgendaEventRow(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DailyTaskTimeDialog(
+    event: CalendarEvent,
+    initialRules: List<ReminderRule>,
+    initialRepeatDays: List<Int>,
+    onDismiss: () -> Unit,
+    onSave: (CalendarEvent, List<ReminderRule>, List<Int>) -> Unit,
+    onDelete: () -> Unit
+) {
+    val context = LocalContext.current
+    var title by remember(event.id) { mutableStateOf(event.title) }
+    var start by remember(event.id) { mutableStateOf(event.start.substring(11, 16)) }
+    var end by remember(event.id) { mutableStateOf(event.end.substring(11, 16)) }
+    var rules by remember(event.id) { mutableStateOf(initialRules) }
+    val repeatDays = remember(event.id) { mutableStateListOf<Int>().apply { addAll(initialRepeatDays) } }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Task từ ghi chú hằng ngày") },
+        text = {
+            Column(
+                modifier = Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(TraySpace.md)
+            ) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Nội dung task") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(TraySpace.sm)) {
+                    OutlinedButton(onClick = {
+                        val (hour, minute) = CalendarUtils.parseTime(start)
+                        TimePickerDialog(context, { _, h, m -> start = String.format(Locale.US, "%02d:%02d", h, m) }, hour, minute, true).show()
+                    }, modifier = Modifier.weight(1f)) { Text("Từ $start") }
+                    OutlinedButton(onClick = {
+                        val (hour, minute) = CalendarUtils.parseTime(end)
+                        TimePickerDialog(context, { _, h, m -> end = String.format(Locale.US, "%02d:%02d", h, m) }, hour, minute, true).show()
+                    }, modifier = Modifier.weight(1f)) { Text("Đến $end") }
+                }
+                Text("Giờ sẽ được lưu trong file Markdown của ngày này.", style = MaterialTheme.typography.bodySmall)
+                Text("Lặp lại hàng tuần", style = MaterialTheme.typography.labelMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(1 to "T2", 2 to "T3", 3 to "T4", 4 to "T5", 5 to "T6", 6 to "T7", 0 to "CN").forEach { (day, label) ->
+                        FilterChip(
+                            selected = day in repeatDays,
+                            onClick = { if (day in repeatDays) repeatDays.remove(day) else repeatDays.add(day) },
+                            label = { Text(label, style = MaterialTheme.typography.labelSmall) }
+                        )
+                    }
+                }
+                MultiReminderEditor(rules, { rules = it })
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (title.isBlank() || end <= start) {
+                    Toast.makeText(context, "Kiểm tra nội dung và giờ kết thúc", Toast.LENGTH_SHORT).show()
+                } else {
+                    onSave(event.copy(
+                        title = title.trim(),
+                        start = event.start.take(11) + start + ":00",
+                        end = event.end.take(11) + end + ":00"
+                    ), rules, repeatDays.toList())
+                }
+            }) { Text("Lưu") }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = onDelete) { Text("Xóa", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = onDismiss) { Text("Hủy") }
+            }
+        }
+    )
+}
+
 // -------------------------------------------------------------
 // Dialog: Thêm / Sửa Sự kiện (Tích hợp tính năng Báo thức / Nhắc nhở)
 // -------------------------------------------------------------
@@ -1261,6 +1379,7 @@ private fun EventEditDialog(
     var alarmEnabled by remember { mutableStateOf(existingEvent?.alarmEnabled ?: false) }
     var alarmLeadMinutes by remember { mutableIntStateOf(existingEvent?.alarmLeadMinutes ?: 0) }
     var reminderType by remember { mutableStateOf(existingEvent?.reminderType ?: ReminderType.ALARM) }
+    var reminders by remember { mutableStateOf(existingEvent?.activeReminders() ?: emptyList()) }
 
     val repeatDays = remember {
         mutableStateListOf<Int>().apply {
@@ -1395,129 +1514,7 @@ private fun EventEditDialog(
 
         Spacer(modifier = Modifier.height(TraySpace.lg))
 
-        // TÍNH NĂNG BÁO THỨC / NHẮC NHỞ HẸN GIỜ
-        Surface(
-            shape = MaterialTheme.shapes.small,
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.Alarm,
-                            contentDescription = null,
-                            tint = if (alarmEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(TraySpace.sm))
-                        Column {
-                            Text(
-                                text = "Báo thức & Nhắc nhở",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = if (!alarmEnabled) "Tắt nhắc nhở"
-                                else if (reminderType == ReminderType.ALARM) "Sẽ phát chuông/rung khi đến giờ"
-                                else "Sẽ gửi thông báo nhắc nhở",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    Switch(
-                        checked = alarmEnabled,
-                        onCheckedChange = { alarmEnabled = it },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                            checkedTrackColor = MaterialTheme.colorScheme.primary
-                        )
-                    )
-                }
-
-                if (alarmEnabled) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = "Hình thức nhắc:",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        listOf(
-                            ReminderType.ALARM to "Báo thức",
-                            ReminderType.NOTIFICATION to "Thông báo"
-                        ).forEach { (type, label) ->
-                            val isSelected = reminderType == type
-                            Surface(
-                                shape = MaterialTheme.shapes.small,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                                border = androidx.compose.foundation.BorderStroke(
-                                    1.dp,
-                                    if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                                ),
-                                modifier = Modifier.weight(1f).heightIn(min = TraySize.touch).selectable(selected = isSelected, role = Role.RadioButton) { reminderType = type }
-                            ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = "Thời gian nhắc trước:",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        alarmLeadOptions.forEach { (mins, label) ->
-                            val isSelected = alarmLeadMinutes == mins
-                            Surface(
-                                shape = MaterialTheme.shapes.small,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                                border = androidx.compose.foundation.BorderStroke(
-                                    1.dp,
-                                    if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                                ),
-                                modifier = Modifier.heightIn(min = TraySize.touch).selectable(selected = isSelected, role = Role.RadioButton) { alarmLeadMinutes = mins }
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        MultiReminderEditor(reminders, { reminders = it })
 
         Spacer(modifier = Modifier.height(TraySpace.lg))
 
@@ -1654,9 +1651,10 @@ private fun EventEditDialog(
                         repeatDays = repeatDays.toList(),
                         exceptionDates = existingEvent?.exceptionDates ?: emptyList(),
                         untilDate = if (repeatDays.isNotEmpty()) repeatEndDate?.let(CalendarUtils::nextDate) else null,
-                        alarmEnabled = alarmEnabled,
+                        alarmEnabled = reminders.isNotEmpty(),
                         alarmLeadMinutes = alarmLeadMinutes,
-                        reminderType = reminderType
+                        reminderType = reminderType,
+                        reminders = reminders
                     )
                     onSave(event)
                 },

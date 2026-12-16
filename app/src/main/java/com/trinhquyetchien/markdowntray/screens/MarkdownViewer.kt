@@ -1,6 +1,9 @@
 package com.trinhquyetchien.markdowntray.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -33,7 +36,6 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
@@ -66,6 +68,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontStyle
@@ -83,6 +86,7 @@ import com.trinhquyetchien.markdowntray.data.SyncStatusInfo
 import com.trinhquyetchien.markdowntray.ui.components.TrayEmptyState
 import com.trinhquyetchien.markdowntray.ui.components.TrayTopBar
 import com.trinhquyetchien.markdowntray.ui.theme.TraySize
+import com.trinhquyetchien.markdowntray.ui.theme.TrayMotion
 import com.trinhquyetchien.markdowntray.ui.theme.TraySpace
 
 @Composable
@@ -93,7 +97,6 @@ fun MarkdownViewer(
     onToggleTask: (lineIndex: Int, isChecked: Boolean) -> Unit,
     onAddTask: (taskText: String) -> Unit,
     onSaveRawContent: (newContent: String) -> Unit,
-    onRefresh: () -> Unit,
     onDeleteTask: ((lineIndex: Int) -> Unit)? = null,
     onUpdateTaskText: ((lineIndex: Int, newText: String) -> Unit)? = null,
     taskBadges: ((MarkdownNode.Task) -> List<String>)? = null,
@@ -119,9 +122,6 @@ fun MarkdownViewer(
                         Text(if (pendingCount == 0) "Đã hoàn thành tất cả công việc" else "$completedCount/$totalCount hoàn thành · $pendingCount còn lại",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                }
-                IconButton(onClick = onRefresh) {
-                    Icon(Icons.Rounded.Refresh, "Kiểm tra tệp", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 IconButton(onClick = { showEditDialog = true }) {
                     Icon(Icons.Rounded.Edit, "Sửa Markdown", tint = MaterialTheme.colorScheme.primary)
@@ -158,7 +158,9 @@ fun MarkdownViewer(
                         "Thêm công việc bên dưới hoặc mở trình soạn thảo để bắt đầu.")
                 }
             } else {
-                itemsIndexed(nodes, key = { index, node -> "${index}_${node.hashCode()}" }) { _, node ->
+                itemsIndexed(nodes, key = { index, node ->
+                    if (node is MarkdownNode.Task) "task_${node.lineIndex}" else "line_$index"
+                }) { _, node ->
                     when (node) {
                         is MarkdownNode.Task -> {
                             TaskCardItem(
@@ -297,6 +299,18 @@ private fun TaskCardItem(
     val annotatedText = remember(task.text, primaryColor, secondaryColor, codeBgColor) {
         MarkdownAnnotator.annotate(task.text, primaryColor, secondaryColor, codeBgColor)
     }
+    val cardColor by animateColorAsState(
+        targetValue = if (task.isChecked) primaryColor.copy(alpha = 0.10f) else Color.Transparent,
+        animationSpec = tween(TrayMotion.short), label = "Nền task"
+    )
+    val taskColor by animateColorAsState(
+        targetValue = if (task.isChecked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+        animationSpec = tween(TrayMotion.short), label = "Màu task"
+    )
+    val checkScale by animateFloatAsState(
+        targetValue = if (task.isChecked) 1.08f else 1f,
+        animationSpec = tween(TrayMotion.short), label = "Tích task"
+    )
 
     Surface(
         modifier = Modifier
@@ -305,7 +319,7 @@ private fun TaskCardItem(
             .clip(MaterialTheme.shapes.small)
             .toggleable(value = task.isChecked, role = Role.Checkbox, onValueChange = onCheckedChange),
         shape = MaterialTheme.shapes.small,
-        color = Color.Transparent
+        color = cardColor
     ) {
         Row(
             modifier = Modifier
@@ -316,6 +330,7 @@ private fun TaskCardItem(
             Checkbox(
                 checked = task.isChecked,
                 onCheckedChange = null,
+                modifier = Modifier.graphicsLayer { scaleX = checkScale; scaleY = checkScale },
                 colors = CheckboxDefaults.colors(
                     checkedColor = MaterialTheme.colorScheme.primary,
                     uncheckedColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -328,8 +343,7 @@ private fun TaskCardItem(
                     style = MaterialTheme.typography.bodyLarge.copy(
                         textDecoration = if (task.isChecked) TextDecoration.LineThrough else TextDecoration.None
                     ),
-                    color = if (task.isChecked) MaterialTheme.colorScheme.onSurfaceVariant
-                    else MaterialTheme.colorScheme.onSurface,
+                    color = taskColor,
                     fontWeight = if (task.isChecked) FontWeight.Normal else FontWeight.Medium
                 )
                 if (badges.isNotEmpty()) {

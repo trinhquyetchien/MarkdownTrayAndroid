@@ -13,12 +13,14 @@ import com.trinhquyetchien.markdowntray.data.DeadlineReminderConfig
 import com.trinhquyetchien.markdowntray.data.CalendarEvent
 import com.trinhquyetchien.markdowntray.data.CalendarRepository
 import com.trinhquyetchien.markdowntray.data.CalendarUtils
+import com.trinhquyetchien.markdowntray.data.DailyTaskCalendarRepository
 import com.trinhquyetchien.markdowntray.data.MarkdownNode
 import com.trinhquyetchien.markdowntray.data.MarkdownParser
 import com.trinhquyetchien.markdowntray.data.ReminderType
 import com.trinhquyetchien.markdowntray.data.StandaloneAlarm
 import com.trinhquyetchien.markdowntray.data.StorageManager
 import java.text.SimpleDateFormat
+import java.io.File
 import java.util.Calendar
 import java.util.Locale
 import org.json.JSONArray
@@ -107,6 +109,7 @@ object CalendarAlarmScheduler {
         scheduleCalendarAlarms(context, alarmManager, storageManager)
         scheduleStandaloneAlarms(context, alarmManager, storageManager)
         scheduleDeadlineReminders(context, alarmManager, storageManager)
+        scheduleDailyTaskReminders(context, alarmManager, storageManager)
     }
 
     private fun cancelKnownAlarms(
@@ -141,33 +144,31 @@ object CalendarAlarmScheduler {
                 val evStart = ev.optString("start")
                 if (evStart.length < 16) continue
 
-                if (!ev.optBoolean("alarmEnabled", false)) continue
-
-                val sourceKey = "calendar:${ev.optString("id", "calendar_$i")}"
-                val snoozedMs = snoozeUntil(context, sourceKey).takeIf { it > now.timeInMillis }
-                val targetMs = snoozedMs ?: findNextCalendarAlarm(ev, now)?.timeInMillis ?: continue
-                val leadMinutes = ev.optInt("alarmLeadMinutes", 0)
+                val calendarEvent = CalendarEvent.fromJsonObject(ev)
+                if (!calendarEvent.alarmEnabled) continue
                 val title = ev.optString("title", "Lịch biểu")
                 val note = ev.optString("note", "")
-                val leadText = if (leadMinutes > 0) " (Trước $leadMinutes phút)" else ""
-                val displayTitle = "[Lịch] $title$leadText"
-                val requestCode = requestCodeForCalendar(ev.optString("id", "calendar_$i"))
-
-                val calendarEvent = CalendarEvent.fromJsonObject(ev)
-                setAlarm(
-                    context, alarmManager, targetMs, requestCode, displayTitle, note,
-                    sourceKey = sourceKey,
-                    sourceRepeating = calendarEvent.repeatDays.isNotEmpty(),
-                    reminderType = calendarEvent.reminderType,
-                    isSnooze = snoozedMs != null
-                )
+                for (rule in calendarEvent.activeReminders()) {
+                    val sourceKey = "calendar:${calendarEvent.id}|${rule.type.name}:${rule.leadMinutes}"
+                    val snoozedMs = snoozeUntil(context, sourceKey).takeIf { it > now.timeInMillis }
+                    val targetMs = snoozedMs ?: findNextCalendarAlarm(ev, now, rule.leadMinutes)?.timeInMillis ?: continue
+                    val leadText = if (rule.leadMinutes > 0) " (Trước ${rule.leadMinutes} phút)" else ""
+                    setAlarm(
+                        context, alarmManager, targetMs, requestCodeForCalendar(sourceKey),
+                        "[Lịch] $title$leadText", note,
+                        sourceKey = sourceKey,
+                        sourceRepeating = calendarEvent.repeatDays.isNotEmpty(),
+                        reminderType = rule.type,
+                        isSnooze = snoozedMs != null
+                    )
+                }
             }
         } catch (e: Exception) {
             e.printStackTrace()
         }
     }
 
-    private fun findNextCalendarAlarm(event: org.json.JSONObject, now: Calendar): Calendar? {
+    private fun findNextCalendarAlarm(event: org.json.JSONObject, now: Calendar, leadMinutes: Int): Calendar? {
         val start = event.optString("start")
         if (start.length < 16) return null
 
@@ -175,7 +176,6 @@ object CalendarAlarmScheduler {
         val timeParts = start.substring(11, 16).split(":")
         val hour = timeParts.getOrNull(0)?.toIntOrNull() ?: return null
         val minute = timeParts.getOrNull(1)?.toIntOrNull() ?: return null
-        val leadMinutes = event.optInt("alarmLeadMinutes", 0)
         val calendarEvent = CalendarEvent.fromJsonObject(event)
 
         if (calendarEvent.repeatDays.isEmpty()) {
@@ -334,17 +334,6 @@ object CalendarAlarmScheduler {
                 set(Calendar.MILLISECOND, 0)
             }
 
-            val snoozedMs = snoozeUntil(context, sourceKey).takeIf { it > nowMs }
-            val plan = if (snoozedMs != null) ReminderSchedulePlan(snoozedMs, 1, 1) else
-                computeSchedulePlan(
-                    dueTimeMs = targetCal.timeInMillis,
-                    nowMs = nowMs,
-                    leadMinutes = cfg.leadMinutes,
-                    intervalMinutes = cfg.reminderIntervalMinutes,
-                    repeatCount = cfg.reminderCount,
-                    untilDue = cfg.untilDue
-                ) ?: continue
-
             val timeLabel = String.format(
                 Locale.getDefault(),
                 "%02d:%02d %s",
@@ -352,20 +341,46 @@ object CalendarAlarmScheduler {
                 cfg.executionMinute,
                 cfg.executionDate
             )
-            setAlarm(
-                context,
-                alarmManager,
-                plan.firstTriggerMs,
-                requestCodeForDeadline(cfg.taskKey),
-                "[Deadline] ${cfg.taskKey}",
-                "Hạn: $timeLabel",
-                sourceKey = sourceKey,
-                isSnooze = snoozedMs != null,
-                reminderType = cfg.reminderType,
-                intervalMinutes = cfg.reminderIntervalMinutes,
-                repeatCount = plan.totalAttempts,
-                attempt = plan.initialAttempt
-            )
+            for (rule in cfg.activeReminders()) {
+                val ruleKey = "$sourceKey|${rule.type.name}:${rule.leadMinutes}"
+                val snoozedMs = snoozeUntil(context, ruleKey).takeIf { it > nowMs }
+                val interval = if (cfg.reminders.size <= 1) cfg.reminderIntervalMinutes else 0
+                val plan = if (snoozedMs != null) ReminderSchedulePlan(snoozedMs, 1, 1) else
+                    computeSchedulePlan(targetCal.timeInMillis, nowMs, rule.leadMinutes,
+                        interval, cfg.reminderCount, cfg.untilDue && interval > 0) ?: continue
+                setAlarm(
+                    context, alarmManager, plan.firstTriggerMs,
+                    requestCodeForDeadline(ruleKey), "[Deadline] ${cfg.taskKey}", "Hạn: $timeLabel",
+                    sourceKey = ruleKey,
+                    isSnooze = snoozedMs != null,
+                    reminderType = rule.type,
+                    intervalMinutes = interval,
+                    repeatCount = plan.totalAttempts,
+                    attempt = plan.initialAttempt
+                )
+            }
+        }
+    }
+
+    private fun scheduleDailyTaskReminders(context: Context, alarmManager: AlarmManager, storageManager: StorageManager) {
+        val now = System.currentTimeMillis()
+        val dir = File(storageManager.dailyNotesDir)
+        for (config in storageManager.loadDailyTaskReminders()) {
+            val event = DailyTaskCalendarRepository.load(dir, config.date)
+                .firstOrNull { it.start.startsWith(config.date) && it.title == config.title && it.color != "#64748b" }
+                ?: continue
+            val due = runCatching {
+                SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).parse(event.start)?.time
+            }.getOrNull() ?: continue
+            for (rule in config.rules) {
+                val sourceKey = "daily:${config.date}:${config.title}|${rule.type.name}:${rule.leadMinutes}"
+                val snoozed = snoozeUntil(context, sourceKey).takeIf { it > now }
+                val trigger = snoozed ?: due - rule.leadMinutes * 60_000L
+                if (trigger <= now) continue
+                setAlarm(context, alarmManager, trigger, (sourceKey.hashCode() and 0x7FFFFFFF),
+                    "[Task] ${config.title}", "${config.date} ${event.start.drop(11).take(5)}",
+                    sourceKey = sourceKey, reminderType = rule.type, isSnooze = snoozed != null)
+            }
         }
     }
 
@@ -375,7 +390,8 @@ object CalendarAlarmScheduler {
         return when {
             sourceKey.startsWith("calendar:") -> {
                 val events = CalendarRepository.loadEventsOrNull(storageManager.getCalendarFile())
-                events?.any { it.id == sourceKey.removePrefix("calendar:") && it.alarmEnabled } == true
+                val id = sourceKey.removePrefix("calendar:").substringBefore('|')
+                events?.any { it.id == id && it.alarmEnabled } == true
             }
             sourceKey.startsWith("standalone:") -> {
                 storageManager.loadStandaloneAlarms().any {
@@ -383,7 +399,7 @@ object CalendarAlarmScheduler {
                 }
             }
             sourceKey.startsWith("deadline:") -> {
-                val taskKey = sourceKey.removePrefix("deadline:")
+                val taskKey = sourceKey.removePrefix("deadline:").substringBefore('|')
                 val configEnabled = storageManager.loadDeadlineReminders().any {
                     it.taskKey == taskKey && it.reminderEnabled
                 }
@@ -391,6 +407,14 @@ object CalendarAlarmScheduler {
                 configEnabled && file.exists() && MarkdownParser.parse(storageManager.readText(file))
                     .filterIsInstance<MarkdownNode.Task>()
                     .any { !it.isChecked && DeadlineReminderConfig.normalizeKey(it.text) == taskKey }
+            }
+            sourceKey.startsWith("daily:") -> {
+                val key = sourceKey.removePrefix("daily:").substringBefore('|')
+                val date = key.take(10)
+                val title = key.drop(11)
+                storageManager.loadDailyTaskReminders().any { it.date == date && it.title == title && it.rules.isNotEmpty() } &&
+                    DailyTaskCalendarRepository.load(File(storageManager.dailyNotesDir), date)
+                        .any { it.start.startsWith(date) && it.title == title && it.color != "#64748b" }
             }
             else -> false
         }

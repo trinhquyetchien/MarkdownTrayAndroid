@@ -9,6 +9,7 @@ import com.trinhquyetchien.markdowntray.data.CalendarRepository
 import com.trinhquyetchien.markdowntray.data.CalendarUtils
 import com.trinhquyetchien.markdowntray.data.CalendarViewMode
 import com.trinhquyetchien.markdowntray.data.DirectoryObserver
+import com.trinhquyetchien.markdowntray.data.DailyTaskCalendarRepository
 import com.trinhquyetchien.markdowntray.data.StorageManager
 import com.trinhquyetchien.markdowntray.data.SyncStatusInfo
 import java.io.File
@@ -43,6 +44,9 @@ class CalendarViewModel(
     val uiState: StateFlow<CalendarUiState> = _uiState.asStateFlow()
 
     private var directoryObserver: DirectoryObserver? = null
+    private var dailyObserver: DirectoryObserver? = null
+    private var calendarEvents: List<CalendarEvent> = emptyList()
+    private var alarmsInitialized = false
 
     init {
         loadEvents()
@@ -59,22 +63,46 @@ class CalendarViewModel(
             }
         }
         directoryObserver?.start()
+        dailyObserver?.stop()
+        dailyObserver = storageManager.createDirectoryObserver(File(storageManager.dailyNotesDir)) { path ->
+            if (path == null || Regex("\\d{4}-\\d{2}-\\d{2}\\.md").matches(path)) {
+                loadEvents()
+                CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
+            }
+        }
+        dailyObserver?.start()
     }
 
     fun loadEvents() {
         val file = storageManager.getCalendarFile()
-        val loadedEvents = CalendarRepository.loadEventsOrNull(file) ?: return
+        val loadedEvents = CalendarRepository.loadEventsOrNull(file)
+        if (loadedEvents != null && (!alarmsInitialized || loadedEvents != calendarEvents)) {
+            calendarEvents = loadedEvents
+            CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
+            alarmsInitialized = true
+        }
         val sync = storageManager.getFileSyncInfo(file)
-        CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
+        val dailyDir = File(storageManager.dailyNotesDir)
+        val base = runCatching {
+            java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).parse(_uiState.value.selectedYMD)
+        }.getOrNull()
+        if (base != null) {
+            val day = Calendar.getInstance().apply { time = base }
+            repeat(if (_uiState.value.viewMode == CalendarViewMode.THREE_DAY) 3 else 1) {
+                DailyTaskCalendarRepository.materialize(dailyDir, CalendarUtils.formatYMD(day.time), calendarEvents)
+                day.add(Calendar.DAY_OF_MONTH, 1)
+            }
+        }
 
         _uiState.value = _uiState.value.copy(
-            events = loadedEvents,
+            events = DailyTaskCalendarRepository.load(dailyDir, _uiState.value.selectedYMD),
             syncInfo = sync
         )
     }
 
     fun setViewMode(mode: CalendarViewMode) {
         _uiState.value = _uiState.value.copy(viewMode = mode)
+        loadEvents()
     }
 
     fun selectDate(ymd: String, cal: Calendar) {
@@ -82,6 +110,7 @@ class CalendarViewModel(
             selectedCalendar = cal,
             selectedYMD = ymd
         )
+        loadEvents()
     }
 
     fun navigatePrevious() {
@@ -91,6 +120,7 @@ class CalendarViewModel(
             selectedCalendar = cal,
             selectedYMD = CalendarUtils.formatYMD(cal.time)
         )
+        loadEvents()
     }
 
     fun navigateNext() {
@@ -100,6 +130,7 @@ class CalendarViewModel(
             selectedCalendar = cal,
             selectedYMD = CalendarUtils.formatYMD(cal.time)
         )
+        loadEvents()
     }
 
     fun navigateDays(offset: Int) {
@@ -109,6 +140,7 @@ class CalendarViewModel(
             selectedCalendar = cal,
             selectedYMD = CalendarUtils.formatYMD(cal.time)
         )
+        loadEvents()
     }
 
     fun navigateWeek(offsetWeeks: Int) {
@@ -118,6 +150,7 @@ class CalendarViewModel(
             selectedCalendar = cal,
             selectedYMD = CalendarUtils.formatYMD(cal.time)
         )
+        loadEvents()
     }
 
     fun navigateToday() {
@@ -126,11 +159,15 @@ class CalendarViewModel(
             selectedCalendar = cal,
             selectedYMD = CalendarUtils.formatYMD(cal.time)
         )
+        loadEvents()
     }
 
     fun setEditingOccurrence(occurrence: CalendarOccurrence?) {
         _uiState.value = _uiState.value.copy(editingOccurrence = occurrence)
     }
+
+    fun repeatDaysForDailyTask(event: CalendarEvent): List<Int> =
+        calendarEvents.firstOrNull { it.id == event.note }?.repeatDays ?: emptyList()
 
     fun setShowNewEventDialog(show: Boolean) {
         _uiState.value = _uiState.value.copy(showNewEventDialog = show)
@@ -138,24 +175,35 @@ class CalendarViewModel(
 
     fun saveAllEvents(newEvents: List<CalendarEvent>): Boolean {
         val file = storageManager.getCalendarFile()
-        val success = CalendarRepository.saveEvents(file, newEvents)
+        val success = CalendarRepository.saveEvents(file, newEvents.filterNot(DailyTaskCalendarRepository::isDailyTask))
         if (success) {
+            calendarEvents = newEvents.filterNot(DailyTaskCalendarRepository::isDailyTask)
             val sync = storageManager.getFileSyncInfo(file)
             _uiState.value = _uiState.value.copy(
-                events = newEvents,
+                events = DailyTaskCalendarRepository.load(File(storageManager.dailyNotesDir), _uiState.value.selectedYMD),
                 syncInfo = sync
             )
             CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
+            loadEvents()
         }
         return success
     }
 
     fun addEvent(event: CalendarEvent): Boolean {
-        return saveAllEvents(_uiState.value.events + event)
+        return saveAllEvents(calendarEvents + event)
     }
 
-    fun updateEvent(event: CalendarEvent): Boolean {
-        val updated = _uiState.value.events.toMutableList()
+    fun updateEvent(event: CalendarEvent, expectedOriginal: CalendarEvent? = null): Boolean {
+        if (DailyTaskCalendarRepository.isDailyTask(event)) {
+            val original = expectedOriginal ?: _uiState.value.events.firstOrNull { it.id == event.id } ?: return false
+            val success = DailyTaskCalendarRepository.update(File(storageManager.dailyNotesDir), original, event)
+            if (success) {
+                loadEvents()
+                CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
+            }
+            return success
+        }
+        val updated = calendarEvents.toMutableList()
         val index = updated.indexOfFirst { it.id == event.id }
         if (index != -1) {
             updated[index] = event
@@ -166,8 +214,42 @@ class CalendarViewModel(
     }
 
     fun deleteEvent(eventId: String): Boolean {
-        val filtered = _uiState.value.events.filter { it.id != eventId }
+        val dailyTask = _uiState.value.events.firstOrNull { it.id == eventId && DailyTaskCalendarRepository.isDailyTask(it) }
+        if (dailyTask != null) {
+            val template = calendarEvents.firstOrNull { it.id == dailyTask.note }
+            if (template != null) {
+                val date = dailyTask.start.take(10)
+                val updated = if (template.repeatDays.isEmpty()) calendarEvents.filterNot { it.id == template.id }
+                    else calendarEvents.map { if (it.id == template.id) it.copy(exceptionDates = (it.exceptionDates + date).distinct()) else it }
+                if (!CalendarRepository.saveEvents(storageManager.getCalendarFile(), updated)) return false
+                calendarEvents = updated
+            }
+            val success = DailyTaskCalendarRepository.delete(File(storageManager.dailyNotesDir), dailyTask)
+            if (success) loadEvents()
+            return success
+        }
+        val filtered = calendarEvents.filter { it.id != eventId }
         return saveAllEvents(filtered)
+    }
+
+    fun setDailyTaskRepeat(event: CalendarEvent, days: List<Int>): Boolean {
+        val previous = calendarEvents.firstOrNull { it.id == event.note }
+        val updated = calendarEvents.filterNot { it.id == previous?.id }.toMutableList()
+        val templateId = previous?.id ?: System.currentTimeMillis().toString()
+        if (days.isNotEmpty()) {
+            updated += event.copy(
+                id = templateId,
+                note = "", repeatDays = days, exceptionDates = previous?.exceptionDates ?: emptyList(),
+                start = (previous?.start?.take(10) ?: event.start.take(10)) + event.start.drop(10),
+                end = (previous?.end?.take(10) ?: event.end.take(10)) + event.end.drop(10)
+            )
+        }
+        if (!CalendarRepository.saveEvents(storageManager.getCalendarFile(), updated)) return false
+        if (days.isNotEmpty() && !DailyTaskCalendarRepository.attachTemplate(File(storageManager.dailyNotesDir), event, templateId)) return false
+        calendarEvents = updated
+        loadEvents()
+        CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
+        return true
     }
 
     fun updateRecurringEvent(
@@ -176,7 +258,7 @@ class CalendarViewModel(
         occurrenceDate: String,
         applyToAll: Boolean
     ): Boolean {
-        val currentEvents = _uiState.value.events.toMutableList()
+        val currentEvents = calendarEvents.toMutableList()
         if (applyToAll) {
             val idx = currentEvents.indexOfFirst { it.id == existingEvent.id }
             if (idx != -1) {
@@ -208,7 +290,7 @@ class CalendarViewModel(
         occurrenceDate: String,
         applyToAll: Boolean
     ): Boolean {
-        val currentEvents = _uiState.value.events.toMutableList()
+        val currentEvents = calendarEvents.toMutableList()
         if (applyToAll) {
             currentEvents.removeAll { it.id == existingEvent.id }
         } else {
@@ -226,5 +308,7 @@ class CalendarViewModel(
         super.onCleared()
         directoryObserver?.stop()
         directoryObserver = null
+        dailyObserver?.stop()
+        dailyObserver = null
     }
 }

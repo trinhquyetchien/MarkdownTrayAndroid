@@ -1,6 +1,13 @@
 package com.trinhquyetchien.markdowntray.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -15,10 +22,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.trinhquyetchien.markdowntray.data.StorageManager
+import com.trinhquyetchien.markdowntray.alarm.CalendarAlarmScheduler
+import com.trinhquyetchien.markdowntray.widget.WidgetKind
+import com.trinhquyetchien.markdowntray.widget.WidgetRenderer
 import com.trinhquyetchien.markdowntray.data.ThemeMode
 import com.trinhquyetchien.markdowntray.streak.StreakRepository
 import com.trinhquyetchien.markdowntray.streak.StreakScreen
 import com.trinhquyetchien.markdowntray.ui.theme.TraySize
+import com.trinhquyetchien.markdowntray.ui.theme.TrayMotion
 
 private data class TrayDestination(val icon: ImageVector, val selectedIcon: ImageVector, val label: String)
 private val destinations = listOf(
@@ -41,6 +52,7 @@ fun MainScreen(
     var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
     var showStreak by rememberSaveable { mutableStateOf(false) }
     var streakRefreshSignal by remember { mutableIntStateOf(0) }
+    var syncSignal by remember { mutableIntStateOf(0) }
     val streakRepository = remember(context) { StreakRepository.fromContext(context) }
     val stateHolder = rememberSaveableStateHolder()
 
@@ -116,19 +128,38 @@ fun MainScreen(
             ) { padding ->
                 Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding), contentAlignment = Alignment.TopCenter) {
                     Box(Modifier.widthIn(max = TraySize.contentMaxWidth).fillMaxSize()) {
-                        stateHolder.SaveableStateProvider(selectedTabIndex) {
-                            when (selectedTabIndex) {
+                        AnimatedContent(
+                            targetState = selectedTabIndex,
+                            modifier = Modifier.fillMaxSize(),
+                            transitionSpec = {
+                                val direction = if (targetState > initialState) 1 else -1
+                                (fadeIn(tween(TrayMotion.short)) +
+                                    slideInHorizontally(tween(TrayMotion.short)) { it * direction / 10 })
+                                    .togetherWith(fadeOut(tween(TrayMotion.short)) +
+                                        slideOutHorizontally(tween(TrayMotion.short)) { -it * direction / 10 })
+                            },
+                            label = "Chuyển trang"
+                        ) { tabIndex ->
+                            stateHolder.SaveableStateProvider(tabIndex) {
+                                when (tabIndex) {
                                 0 -> TodayScreen(
                                     storageManager = storageManager,
+                                    syncSignal = syncSignal,
                                     onOpenStreak = {
                                         streakRefreshSignal++
                                         showStreak = true
                                     }
                                 )
-                                1 -> CalendarScreen(storageManager)
-                                2 -> AlarmScreen(storageManager, onOpenDeadline = { selectedTabIndex = 3 })
-                                3 -> DeadlineScreen(storageManager)
-                                4 -> SettingsScreen(storageManager, onThemeModeChanged = onThemeModeChanged)
+                                1 -> CalendarScreen(storageManager, syncSignal = syncSignal)
+                                2 -> AlarmScreen(storageManager, onOpenDeadline = { selectedTabIndex = 3 }, syncSignal = syncSignal)
+                                3 -> DeadlineScreen(storageManager, syncSignal = syncSignal)
+                                4 -> SettingsScreen(storageManager, onThemeModeChanged = onThemeModeChanged,
+                                    onSync = {
+                                        syncSignal++
+                                        CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
+                                        WidgetKind.entries.forEach { WidgetRenderer.updateAll(context, it) }
+                                    })
+                                }
                             }
                         }
                     }
