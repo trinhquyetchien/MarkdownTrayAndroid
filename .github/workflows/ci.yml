@@ -63,7 +63,7 @@ jobs:
           test -n "$MARKDOWNTRAY_KEY_PASSWORD"
           ./gradlew assembleRelease --stacktrace
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk |
-            grep -F 'Signer #1 certificate SHA-256 digest: 631fc11afa0eaf6dbbee141b1726d164ec681497bf6cbf996cbbfd117f5e1751'
+            grep -F 'Signer #1 certificate SHA-256 digest: ddb61a5d3ddfdb2341ffba4c0cd289188a66ba5de7de4aba50b77594abc5b3b2'
 
       - name: Export APK file
         id: prep
@@ -97,6 +97,8 @@ jobs:
             - **Version**: `${{ env.RELEASE_TAG }}`
             - **Commit**: [${{ steps.prep.outputs.short_sha }}](https://github.com/${{ github.repository }}/commit/${{ github.sha }})
             - **Build Time**: ${{ steps.prep.outputs.timestamp }}
+
+            **Lưu ý:** Bản này dùng khóa ký mới vì không còn mật khẩu khóa cũ. APK này chỉ cài mới; không thể cập nhật đè bản v1.1.3 trở về trước. Hãy sao lưu dữ liệu trước khi gỡ bản cũ.
             
             Tải file APK bên dưới để cài đặt trên thiết bị Android.
           files: |
