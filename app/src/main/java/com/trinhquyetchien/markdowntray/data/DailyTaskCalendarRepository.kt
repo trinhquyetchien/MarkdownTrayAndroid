@@ -138,7 +138,14 @@ object DailyTaskCalendarRepository {
         val task = taskLine.matchEntire(oldLine) ?: return false
         val currentText = calendarMarker.replace(task.groupValues[2], "")
         val currentTitle = timeSuffix.replace(currentText, "").trim()
+        val currentTime = timeSuffix.find(currentText)
         if (currentTitle != original.title) return false
+        if (currentTime != null) {
+            val currentStart = "${currentTime.groupValues[1]}:${currentTime.groupValues[2]}"
+            val currentEnd = "${currentTime.groupValues[3]}:${currentTime.groupValues[4]}"
+            if (original.start.drop(11).take(5) != currentStart ||
+                original.end.drop(11).take(5) != currentEnd) return false
+        }
         val marker = calendarMarker.find(task.groupValues[2])?.value.orEmpty()
         val newLine = task.groupValues[1] + changed.title.trim() + " ⏰ $start-$end" + marker
         if (newDate != date) {

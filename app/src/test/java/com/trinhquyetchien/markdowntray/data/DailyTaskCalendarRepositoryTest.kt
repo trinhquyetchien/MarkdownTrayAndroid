@@ -19,9 +19,12 @@ class DailyTaskCalendarRepositoryTest {
             assertTrue(DailyTaskCalendarRepository.materialize(dir, "2026-12-16", listOf(template)))
             assertTrue(DailyTaskCalendarRepository.materialize(dir, "2026-12-17", listOf(template)))
             assertFalse(dir.resolve("2026-12-17.md").exists())
-            assertTrue(DailyTaskCalendarRepository.materialize(dir, "2026-12-23", listOf(template)))
-            assertTrue(DailyTaskCalendarRepository.materialize(dir, "2026-12-23", listOf(template)))
+            assertFalse(dir.resolve("2026-12-23.md").exists())
+            // Only populate when the user explicitly creates the date-based Markdown file
             val file = dir.resolve("2026-12-23.md")
+            file.writeText("# 2026-12-23\n")
+            assertTrue(DailyTaskCalendarRepository.materialize(dir, "2026-12-23", listOf(template)))
+            assertTrue(DailyTaskCalendarRepository.materialize(dir, "2026-12-23", listOf(template)))
             assertEquals(1, file.readLines().count { it.contains("Weekly review") })
             val occurrence = DailyTaskCalendarRepository.load(dir, "2026-12-23").first { it.start.startsWith("2026-12-23") }
             assertEquals("repeat-1", occurrence.note)
@@ -40,7 +43,8 @@ class DailyTaskCalendarRepositoryTest {
             file.writeText("# Today\n\n- [ ] Plan release\n- [x] Review ⏰ 14:30-15:15\n")
             val events = DailyTaskCalendarRepository.load(dir, "2026-12-16")
             assertEquals(2, events.size)
-            assertEquals("2026-12-16T09:00:00", events[0].start)
+            assertEquals("2026-12-16T00:00:00", events[0].start)
+            assertEquals("2026-12-16T01:00:00", events[0].end)
             assertEquals("2026-12-16T14:30:00", events[1].start)
             assertEquals("#64748b", events[1].color)
 

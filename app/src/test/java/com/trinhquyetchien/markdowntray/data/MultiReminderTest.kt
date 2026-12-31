@@ -7,20 +7,27 @@ import org.junit.Test
 class MultiReminderTest {
     @Test
     fun calendarRulesRoundTripAndLegacyRuleMigrates() {
-        val rules = listOf(
-            ReminderRule(ReminderType.NOTIFICATION, 30),
-            ReminderRule(ReminderType.ALARM, 5),
-            ReminderRule(ReminderType.ALARM, 0)
+        val alarmEvent = CalendarEvent(
+            "event", "Review", start = "2026-12-16T10:00", end = "2026-12-16T11:00",
+            alarmEnabled = true, alarmLeadMinutes = 90, reminderType = ReminderType.ALARM
         )
-        val event = CalendarEvent("event", "Review", start = "2026-12-16T10:00", end = "2026-12-16T11:00",
-            alarmEnabled = true, reminders = rules)
-        assertEquals(rules, CalendarEvent.fromJsonObject(event.toJsonObject()).activeReminders())
+        val parsedAlarm = CalendarEvent.fromJsonObject(alarmEvent.toJsonObject())
+        assertEquals("ALARM", parsedAlarm.resolvedReminderMode())
+        assertEquals(listOf(ReminderRule(ReminderType.ALARM, 60)), parsedAlarm.activeReminders())
 
         val old = JSONObject().put("id", "old").put("title", "Old")
             .put("start", "2026-12-16T10:00").put("end", "2026-12-16T11:00")
-            .put("alarmEnabled", true).put("reminderType", "NOTIFICATION").put("alarmLeadMinutes", 15)
-        assertEquals(listOf(ReminderRule(ReminderType.NOTIFICATION, 15)),
-            CalendarEvent.fromJsonObject(old).activeReminders())
+            .put("alarmEnabled", true).put("reminderType", "NOTIFICATION").put("notificationCount", 3)
+        val parsedNotif = CalendarEvent.fromJsonObject(old)
+        assertEquals("NOTIFICATION", parsedNotif.resolvedReminderMode())
+        assertEquals(3, parsedNotif.notificationCount)
+        assertEquals(listOf(ReminderRule(ReminderType.NOTIFICATION, 0)), parsedNotif.activeReminders())
+
+        val none = JSONObject().put("id", "none").put("title", "None")
+            .put("start", "2026-12-16T10:00").put("end", "2026-12-16T11:00")
+            .put("reminderType", "NONE")
+        assertEquals("NONE", CalendarEvent.fromJsonObject(none).resolvedReminderMode())
+        assertEquals(emptyList<ReminderRule>(), CalendarEvent.fromJsonObject(none).activeReminders())
     }
 
     @Test
