@@ -1,0 +1,16 @@
+<resources>
+    <array name="event_color_options">
+        <item>@color/event_palette_01</item><item>@color/event_palette_02</item>
+        <item>@color/event_palette_03</item><item>@color/event_palette_04</item>
+        <item>@color/event_palette_05</item><item>@color/event_palette_06</item>
+        <item>@color/event_palette_07</item><item>@color/event_palette_08</item>
+        <item>@color/event_palette_09</item><item>@color/event_palette_10</item>
+        <item>@color/event_palette_11</item><item>@color/event_palette_12</item>
+        <item>@color/event_palette_13</item><item>@color/event_palette_14</item>
+        <item>@color/event_palette_15</item><item>@color/event_palette_16</item>
+        <item>@color/event_palette_17</item><item>@color/event_palette_18</item>
+        <item>@color/event_palette_19</item><item>@color/event_palette_20</item>
+        <item>@color/event_palette_21</item><item>@color/event_palette_22</item>
+        <item>@color/event_palette_23</item><item>@color/event_palette_24</item>
+    </array>
+</resources>

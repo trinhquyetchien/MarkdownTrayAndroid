@@ -1,5 +1,8 @@
 package com.trinhquyetchien.markdowntray.screens
 
+import com.trinhquyetchien.markdowntray.R
+
+import androidx.compose.ui.res.stringResource
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.widget.Toast
@@ -93,7 +96,7 @@ fun DeadlineScreen(
         )
 
         MarkdownViewer(
-            title = "Việc cần hoàn thành",
+            title = stringResource(R.string.text_viec_can_hoan_thanh),
             rawContent = uiState.rawContent,
             syncInfo = uiState.syncInfo,
             onToggleTask = { lineIndex, isChecked ->
@@ -101,41 +104,41 @@ fun DeadlineScreen(
                 if (success) {
                     viewModel.rescheduleAlarms(context)
                 } else {
-                    Toast.makeText(context, "Không thể cập nhật task", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.text_khong_the_cap_nhat_task), Toast.LENGTH_SHORT).show()
                 }
             },
             onAddTask = { taskText ->
                 val success = viewModel.addTask(taskText)
                 if (success) {
-                    Toast.makeText(context, "Đã thêm công việc", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.text_da_them_cong_viec), Toast.LENGTH_SHORT).show()
                 } else {
-                    Toast.makeText(context, "Lỗi thêm task", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.text_loi_them_task), Toast.LENGTH_SHORT).show()
                 }
             },
             onSaveRawContent = { newContent ->
                 val success = viewModel.saveRawContent(newContent)
                 if (success) {
                     viewModel.rescheduleAlarms(context)
-                    Toast.makeText(context, "Đã lưu ghi chú", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.text_da_luu_ghi_chu), Toast.LENGTH_SHORT).show()
                 } else {
-                    Toast.makeText(context, "Lỗi lưu ghi chú", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.text_loi_luu_ghi_chu), Toast.LENGTH_SHORT).show()
                 }
             },
             onDeleteTask = { lineIndex ->
                 val success = viewModel.deleteTask(lineIndex)
                 if (success) {
                     viewModel.rescheduleAlarms(context)
-                    Toast.makeText(context, "Đã xóa nhiệm vụ", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.text_da_xoa_nhiem_vu), Toast.LENGTH_SHORT).show()
                 } else {
-                    Toast.makeText(context, "Không thể xóa nhiệm vụ", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.text_khong_the_xoa_nhiem_vu), Toast.LENGTH_SHORT).show()
                 }
             },
             onUpdateTaskText = { lineIndex, newText ->
                 val success = viewModel.updateTaskText(lineIndex, newText)
                 if (success) {
-                    Toast.makeText(context, "Đã cập nhật nhiệm vụ", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.text_da_cap_nhat_nhiem_vu), Toast.LENGTH_SHORT).show()
                 } else {
-                    Toast.makeText(context, "Không thể cập nhật nhiệm vụ", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.text_khong_the_cap_nhat_nhiem_vu), Toast.LENGTH_SHORT).show()
                 }
             },
             taskBadges = { task ->
@@ -148,10 +151,15 @@ fun DeadlineScreen(
                         cfg.executionDate
                     }
                     val timePart = String.format(Locale.US, "%02d:%02d", cfg.executionHour, cfg.executionMinute)
-                    add("Thực hiện: $shortDate $timePart")
+                    add(context.getString(R.string.deadline_execute_time, shortDate, timePart))
                     if (cfg.reminderEnabled) {
                         cfg.activeReminders().forEach { rule ->
-                            add("${if (rule.type == ReminderType.ALARM) "Báo thức" else "Thông báo"} · ${if (rule.leadMinutes == 0) "Đúng giờ" else "Trước ${rule.leadMinutes}p"}")
+                            add(context.getString(
+                                R.string.deadline_alarm_reminder,
+                                context.getString(if (rule.type == ReminderType.ALARM) R.string.text_bao_thuc else R.string.text_thong_bao),
+                                if (rule.leadMinutes == 0) context.getString(R.string.text_dung_gio)
+                                else context.getString(R.string.alarm_lead_label, rule.leadMinutes).trimStart(' ', '·')
+                            ))
                         }
                     }
                 }
@@ -174,13 +182,13 @@ fun DeadlineScreen(
             onSave = { config ->
                 viewModel.saveDeadlineConfig(context, config)
                 configuringTask = null
-                Toast.makeText(context, "Đã lưu thời gian & nhắc nhở", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.text_da_luu_thoi_gian_nhac_nho), Toast.LENGTH_SHORT).show()
             },
             onDelete = if (existingConfig != null) {
                 {
                     viewModel.removeDeadlineConfig(context, taskKey)
                     configuringTask = null
-                    Toast.makeText(context, "Đã xóa lịch nhắc deadline", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.text_da_xoa_lich_nhac_deadline), Toast.LENGTH_SHORT).show()
                 }
             } else {
                 null
@@ -217,13 +225,13 @@ private fun DeadlineDetailDialog(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Chi tiết Deadline",
+                text = stringResource(R.string.text_chi_tiet_deadline),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f)
             )
             IconButton(onClick = onDismiss, modifier = Modifier.size(TraySize.touch)) {
-                Icon(Icons.Rounded.Close, contentDescription = "Đóng", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.text_dong), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
@@ -239,7 +247,7 @@ private fun DeadlineDetailDialog(
         Spacer(modifier = Modifier.height(TraySpace.lg))
 
         Text(
-            text = "Thời gian thực hiện:",
+            text = stringResource(R.string.text_thoi_gian_thuc_hien),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface
@@ -320,7 +328,7 @@ private fun DeadlineDetailDialog(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Bật nhắc nhở",
+                    text = stringResource(R.string.text_bat_nhac_nho),
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold
@@ -350,11 +358,11 @@ private fun DeadlineDetailDialog(
         ) {
             if (onDelete != null) {
                 IconButton(onClick = onDelete) {
-                    Icon(Icons.Rounded.Delete, contentDescription = "Xóa lịch nhắc", tint = MaterialTheme.colorScheme.error)
+                    Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.text_xoa_lich_nhac), tint = MaterialTheme.colorScheme.error)
                 }
             }
             TextButton(onClick = onDismiss) {
-                Text("Hủy")
+                Text(stringResource(R.string.text_huy))
             }
             Spacer(modifier = Modifier.width(TraySpace.sm))
             Button(
@@ -377,7 +385,7 @@ private fun DeadlineDetailDialog(
                 },
                 shape = MaterialTheme.shapes.small
             ) {
-                Text("Lưu", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.text_luu), fontWeight = FontWeight.Bold)
             }
         }
     }

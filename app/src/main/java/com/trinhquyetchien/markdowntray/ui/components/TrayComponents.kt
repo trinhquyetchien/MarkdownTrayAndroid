@@ -1,5 +1,9 @@
 package com.trinhquyetchien.markdowntray.ui.components
 
+import com.trinhquyetchien.markdowntray.R
+
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -96,6 +100,115 @@ fun TrayChoice(label: String, selected: Boolean, onClick: () -> Unit, modifier: 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
+fun TaskReminderSection(
+    mode: String, // "ALARM", "NOTIFICATION", or "NONE"
+    onModeChange: (String) -> Unit,
+    alarmLeadMinutes: Int,
+    onAlarmLeadMinutesChange: (Int) -> Unit,
+    notificationCount: Int,
+    onNotificationCountChange: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var customLead by remember(alarmLeadMinutes) { mutableStateOf(if (alarmLeadMinutes > 0) alarmLeadMinutes.toString() else "") }
+    var customCount by remember(notificationCount) { mutableStateOf(notificationCount.toString()) }
+
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(TraySpace.sm)) {
+        Text(stringResource(R.string.text_cac_moc_nhac), style = MaterialTheme.typography.titleSmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(TraySpace.xs), modifier = Modifier.fillMaxWidth()) {
+            TrayChoice(
+                stringResource(R.string.text_bao_thuc),
+                mode == "ALARM",
+                { onModeChange("ALARM") },
+                Modifier.weight(1f)
+            )
+            TrayChoice(
+                stringResource(R.string.text_thong_bao),
+                mode == "NOTIFICATION",
+                { onModeChange("NOTIFICATION") },
+                Modifier.weight(1f)
+            )
+            TrayChoice(
+                "Tắt",
+                mode == "NONE",
+                { onModeChange("NONE") },
+                Modifier.weight(1f)
+            )
+        }
+        when (mode) {
+            "ALARM" -> {
+                Text(
+                    "Báo trước (tối đa 60 phút)",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(TraySpace.xs)) {
+                    listOf(0, 5, 10, 15, 30, 45, 60).forEach { value ->
+                        TrayChoice(
+                            if (value == 0) stringResource(R.string.text_dung_gio)
+                            else stringResource(R.string.reminder_minutes_count, value),
+                            alarmLeadMinutes == value,
+                            {
+                                onAlarmLeadMinutesChange(value)
+                                customLead = if (value > 0) value.toString() else ""
+                            }
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = customLead,
+                    onValueChange = { value ->
+                        val digits = value.filter(Char::isDigit).take(2)
+                        customLead = digits
+                        val parsed = (digits.toIntOrNull() ?: 0).coerceIn(0, 60)
+                        onAlarmLeadMinutesChange(parsed)
+                    },
+                    label = { Text("Số phút trước (0 - 60)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            "NOTIFICATION" -> {
+                Text(
+                    "Số lần gửi thông báo đúng giờ",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(TraySpace.xs)) {
+                    listOf(1, 2, 3, 5).forEach { count ->
+                        TrayChoice(
+                            "${count} lần",
+                            notificationCount == count,
+                            {
+                                onNotificationCountChange(count)
+                                customCount = count.toString()
+                            }
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = customCount,
+                    onValueChange = { value ->
+                        val digits = value.filter(Char::isDigit).take(2)
+                        customCount = digits
+                        val parsed = (digits.toIntOrNull() ?: 1).coerceIn(1, 20)
+                        onNotificationCountChange(parsed)
+                    },
+                    label = { Text("Số lần thông báo (1 - 20)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            else -> {
+                // No Reminder: hide all Alarm and Notification controls
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
 fun MultiReminderEditor(
     rules: List<ReminderRule>,
     onChange: (List<ReminderRule>) -> Unit,
@@ -105,23 +218,27 @@ fun MultiReminderEditor(
     var minutes by remember { mutableStateOf(0) }
     var customMinutes by remember { mutableStateOf("") }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(TraySpace.sm)) {
-        Text("Các mốc nhắc", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.text_cac_moc_nhac), style = MaterialTheme.typography.titleSmall)
         rules.sortedWith(compareBy({ it.leadMinutes }, { it.type.name })).forEach { rule ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "${if (rule.type == ReminderType.ALARM) "Báo thức" else "Thông báo"} · ${if (rule.leadMinutes == 0) "Đúng giờ" else "Trước ${rule.leadMinutes} phút"}",
+                    stringResource(R.string.reminder_type_and_time,
+                        stringResource(if (rule.type == ReminderType.ALARM) R.string.text_bao_thuc else R.string.text_thong_bao),
+                        if (rule.leadMinutes == 0) stringResource(R.string.reminder_at_time)
+                        else stringResource(R.string.reminder_before_minutes, rule.leadMinutes)),
                     modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium
                 )
-                TextButton(onClick = { onChange(rules - rule) }) { Text("Xóa") }
+                TextButton(onClick = { onChange(rules - rule) }) { Text(stringResource(R.string.text_xoa)) }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(TraySpace.sm)) {
-            TrayChoice("Báo thức", type == ReminderType.ALARM, { type = ReminderType.ALARM }, Modifier.weight(1f))
-            TrayChoice("Thông báo", type == ReminderType.NOTIFICATION, { type = ReminderType.NOTIFICATION }, Modifier.weight(1f))
+            TrayChoice(stringResource(R.string.text_bao_thuc), type == ReminderType.ALARM, { type = ReminderType.ALARM }, Modifier.weight(1f))
+            TrayChoice(stringResource(R.string.text_thong_bao), type == ReminderType.NOTIFICATION, { type = ReminderType.NOTIFICATION }, Modifier.weight(1f))
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(TraySpace.xs)) {
             listOf(0, 5, 15, 30, 60, 120, 1440).forEach { value ->
-                TrayChoice(if (value == 0) "Đúng giờ" else "$value phút", minutes == value,
+                TrayChoice(if (value == 0) stringResource(R.string.text_dung_gio)
+                    else stringResource(R.string.reminder_minutes_count, value), minutes == value,
                     { minutes = value; customMinutes = "" })
             }
         }
@@ -131,7 +248,7 @@ fun MultiReminderEditor(
                 customMinutes = value.filter(Char::isDigit).take(5)
                 customMinutes.toIntOrNull()?.let { minutes = it }
             },
-            label = { Text("Số phút trước (tùy chọn)") },
+            label = { Text(stringResource(R.string.text_so_phut_truoc_tuy_chon)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
@@ -139,19 +256,20 @@ fun MultiReminderEditor(
         Button(onClick = {
             val rule = ReminderRule(type, minutes)
             onChange((rules + rule).distinct())
-        }) { Text("Thêm mốc nhắc") }
+        }) { Text(stringResource(R.string.text_them_moc_nhac)) }
     }
 }
 
+@Composable
 private fun formatDurationVi(totalMinutes: Int): String {
-    if (totalMinutes <= 0) return "0 phút"
+    if (totalMinutes <= 0) return stringResource(R.string.text_0_phut)
     val days = totalMinutes / 1440
     val hours = (totalMinutes % 1440) / 60
     val mins = totalMinutes % 60
     val parts = mutableListOf<String>()
-    if (days > 0) parts.add("$days ngày")
-    if (hours > 0) parts.add("$hours giờ")
-    if (mins > 0) parts.add("$mins phút")
+    if (days > 0) parts.add(stringResource(R.string.duration_days, days))
+    if (hours > 0) parts.add(stringResource(R.string.duration_hours, hours))
+    if (mins > 0) parts.add(stringResource(R.string.duration_minutes, mins))
     return parts.joinToString(" ")
 }
 
@@ -167,26 +285,27 @@ fun ReminderSettingsSection(
     deadlineTimeMillis: Long? = null,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val nowMillis = remember(deadlineTimeMillis, reminderType) { System.currentTimeMillis() }
     val maxLeadMinutes = remember(deadlineTimeMillis, nowMillis) {
         deadlineTimeMillis?.let { ((it - nowMillis) / 60_000L).toInt().coerceAtLeast(0) }
     }
 
     val alarmPresets = listOf(
-        0 to "Đúng giờ",
-        5 to "5 phút",
-        15 to "15 phút",
-        30 to "30 phút",
-        60 to "1 giờ",
-        120 to "2 giờ",
-        1440 to "1 ngày"
+        0 to stringResource(R.string.text_dung_gio),
+        5 to stringResource(R.string.text_5_phut),
+        15 to stringResource(R.string.text_15_phut),
+        30 to stringResource(R.string.text_30_phut),
+        60 to stringResource(R.string.text_1_gio),
+        120 to stringResource(R.string.text_2_gio),
+        1440 to stringResource(R.string.text_1_ngay)
     )
     val intervalPresets = listOf(0, 5, 10, 15, 30, 60)
 
     var showCustomAlarm by remember {
         mutableStateOf(leadMinutes !in alarmPresets.map { it.first })
     }
-    var customAlarmUnit by remember { mutableStateOf("phút") } // "phút", "giờ", "ngày"
+    var customAlarmUnit by remember { mutableStateOf(context.getString(R.string.text_phut)) }
     var customAlarmText by remember {
         mutableStateOf(
             when {
@@ -216,7 +335,7 @@ fun ReminderSettingsSection(
         // 1. Kiểu nhắc nhở
         Column(verticalArrangement = Arrangement.spacedBy(TraySpace.xs)) {
             Text(
-                text = "Kiểu nhắc nhở:",
+                text = stringResource(R.string.text_kieu_nhac_nho),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
@@ -226,13 +345,13 @@ fun ReminderSettingsSection(
                 horizontalArrangement = Arrangement.spacedBy(TraySpace.sm)
             ) {
                 TrayChoice(
-                    label = "Báo thức",
+                    label = stringResource(R.string.text_bao_thuc),
                     selected = reminderType == ReminderType.ALARM,
                     onClick = { onReminderTypeChange(ReminderType.ALARM) },
                     modifier = Modifier.weight(1f)
                 )
                 TrayChoice(
-                    label = "Thông báo",
+                    label = stringResource(R.string.text_thong_bao),
                     selected = reminderType == ReminderType.NOTIFICATION,
                     onClick = {
                         onReminderTypeChange(ReminderType.NOTIFICATION)
@@ -244,7 +363,7 @@ fun ReminderSettingsSection(
 
         Column(verticalArrangement = Arrangement.spacedBy(TraySpace.xs)) {
                 Text(
-                    text = "Bắt đầu nhắc trước:",
+                    text = stringResource(R.string.text_bat_dau_nhac_truoc),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -272,13 +391,13 @@ fun ReminderSettingsSection(
                         )
                     }
                     TrayChoice(
-                        label = "Tùy chỉnh",
+                        label = stringResource(R.string.text_tuy_chinh),
                         selected = showCustomAlarm,
                         onClick = {
                             showCustomAlarm = true
                             if (customAlarmText.isBlank()) {
                                 customAlarmText = if (leadMinutes > 0) leadMinutes.toString() else "10"
-                                customAlarmUnit = "phút"
+                                customAlarmUnit = context.getString(R.string.text_phut)
                             }
                         }
                     )
@@ -290,7 +409,7 @@ fun ReminderSettingsSection(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(TraySpace.xs)
                     ) {
-                        listOf("phút", "giờ", "ngày").forEach { unit ->
+                        listOf(stringResource(R.string.text_phut), stringResource(R.string.text_gio), stringResource(R.string.text_ngay)).forEach { unit ->
                             TrayChoice(
                                 label = unit.replaceFirstChar { it.uppercase() },
                                 selected = customAlarmUnit == unit,
@@ -298,8 +417,8 @@ fun ReminderSettingsSection(
                                     customAlarmUnit = unit
                                     val rawVal = customAlarmText.toIntOrNull() ?: 0
                                     val multiplier = when (unit) {
-                                        "giờ" -> 60
-                                        "ngày" -> 1440
+                                        context.getString(R.string.text_gio) -> 60
+                                        context.getString(R.string.text_ngay) -> 1440
                                         else -> 1
                                     }
                                     val total = rawVal * multiplier
@@ -322,8 +441,8 @@ fun ReminderSettingsSection(
                             customAlarmText = digits
                             val num = digits.toIntOrNull() ?: 0
                             val multiplier = when (customAlarmUnit) {
-                                "giờ" -> 60
-                                "ngày" -> 1440
+                                context.getString(R.string.text_gio) -> 60
+                                context.getString(R.string.text_ngay) -> 1440
                                 else -> 1
                             }
                             val total = num * multiplier
@@ -335,7 +454,7 @@ fun ReminderSettingsSection(
                                 applyLead(total)
                             }
                         },
-                        label = { Text("Thời gian nhắc trước ($customAlarmUnit)") },
+                        label = { Text(stringResource(R.string.reminder_lead_time_custom, customAlarmUnit)) },
                         singleLine = true,
                         isError = alarmExceedsDeadline,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -345,7 +464,7 @@ fun ReminderSettingsSection(
 
                 if (alarmExceedsDeadline && maxLeadMinutes != null) {
                     Text(
-                        text = "Không được vượt quá thời gian deadline (tối đa ${formatDurationVi(maxLeadMinutes)}).",
+                        text = stringResource(R.string.reminder_deadline_limit, formatDurationVi(maxLeadMinutes)),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
@@ -353,7 +472,7 @@ fun ReminderSettingsSection(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(TraySpace.xs)) {
-            Text("Khoảng cách giữa các lần nhắc", style = MaterialTheme.typography.labelMedium,
+            Text(stringResource(R.string.text_khoang_cach_giua_cac_lan_nhac), style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold)
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
@@ -362,7 +481,8 @@ fun ReminderSettingsSection(
             ) {
                 intervalPresets.forEach { minutes ->
                     TrayChoice(
-                        label = if (minutes == 0) "Một lần" else "Mỗi $minutes phút",
+                        label = if (minutes == 0) stringResource(R.string.text_mot_lan)
+                        else stringResource(R.string.reminder_every_minutes, minutes),
                         selected = !showCustomInterval && intervalMinutes == minutes,
                         onClick = {
                             showCustomInterval = false
@@ -370,7 +490,7 @@ fun ReminderSettingsSection(
                         }
                     )
                 }
-                TrayChoice(label = "Tùy chỉnh", selected = showCustomInterval, onClick = {
+                TrayChoice(label = stringResource(R.string.text_tuy_chinh), selected = showCustomInterval, onClick = {
                     showCustomInterval = true
                     if (customIntervalText.isBlank()) customIntervalText = intervalMinutes.coerceAtLeast(1).toString()
                 })
@@ -381,7 +501,7 @@ fun ReminderSettingsSection(
                     OutlinedTextField(
                         value = customIntervalText,
                         onValueChange = { customIntervalText = it.filter(Char::isDigit).take(4) },
-                        label = { Text("Số phút giữa các lần nhắc") },
+                        label = { Text(stringResource(R.string.text_so_phut_giua_cac_lan_nhac)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
@@ -390,15 +510,16 @@ fun ReminderSettingsSection(
                         val minutes = customIntervalText.toIntOrNull()?.coerceIn(1, 1440) ?: 10
                         customIntervalText = minutes.toString()
                         applyInterval(minutes)
-                    }) { Text("Lưu") }
+                    }) { Text(stringResource(R.string.text_luu)) }
                 }
             }
             Text(
                 text = if (intervalMinutes == 0 || leadMinutes == 0) {
-                    "Nhắc một lần, bắt đầu ${if (leadMinutes > 0) "trước $leadMinutes phút" else "đúng giờ"}."
-                } else {
-                    "Bắt đầu trước ${formatDurationVi(leadMinutes)}, nhắc mỗi ${formatDurationVi(intervalMinutes)}; dừng khi đến giờ."
-                },
+                    stringResource(R.string.reminder_once_summary,
+                        if (leadMinutes > 0) stringResource(R.string.alarm_lead_minutes, leadMinutes)
+                        else stringResource(R.string.text_dung_gio))
+                } else stringResource(R.string.reminder_repeating_summary,
+                    formatDurationVi(leadMinutes), formatDurationVi(intervalMinutes)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.primary
             )

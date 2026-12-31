@@ -1,5 +1,8 @@
 package com.trinhquyetchien.markdowntray.alarm
 
+import com.trinhquyetchien.markdowntray.R
+
+import androidx.compose.ui.res.stringResource
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -70,7 +73,7 @@ class AlarmActivity : ComponentActivity() {
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
         receiverRegistered = true
-        val title = intent.getStringExtra(CalendarAlarmReceiver.EXTRA_TITLE) ?: "Báo thức"
+        val title = intent.getStringExtra(CalendarAlarmReceiver.EXTRA_TITLE) ?: getString(R.string.text_bao_thuc)
         val note = intent.getStringExtra(CalendarAlarmReceiver.EXTRA_NOTE).orEmpty()
         setContent {
             MarkdownTrayTheme {
@@ -115,9 +118,9 @@ private fun AlarmScreen(title: String, note: String, onSnooze: () -> Unit, onDis
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Text("⏰", style = MaterialTheme.typography.displayLarge)
+            Text(stringResource(R.string.text), style = MaterialTheme.typography.displayLarge)
             Spacer(Modifier.height(24.dp))
-            Text("Báo thức", style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.text_bao_thuc), style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(16.dp))
             Text(title, style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
             if (note.isNotBlank()) {
@@ -126,11 +129,11 @@ private fun AlarmScreen(title: String, note: String, onSnooze: () -> Unit, onDis
             }
             Spacer(Modifier.height(48.dp))
             Button(onClick = onSnooze, modifier = Modifier.fillMaxWidth().height(56.dp)) {
-                Text("Báo lại sau 5 phút")
+                Text(stringResource(R.string.text_bao_lai_sau_5_phut))
             }
             Spacer(Modifier.height(16.dp))
             OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().height(56.dp)) {
-                Text("Tắt báo thức")
+                Text(stringResource(R.string.text_tat_bao_thuc))
             }
         }
     }

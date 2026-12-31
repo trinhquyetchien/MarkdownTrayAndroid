@@ -1,5 +1,8 @@
 package com.trinhquyetchien.markdowntray.screens
 
+import com.trinhquyetchien.markdowntray.R
+
+import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -32,14 +35,6 @@ import com.trinhquyetchien.markdowntray.ui.theme.TraySize
 import com.trinhquyetchien.markdowntray.ui.theme.TrayMotion
 
 private data class TrayDestination(val icon: ImageVector, val selectedIcon: ImageVector, val label: String)
-private val destinations = listOf(
-    TrayDestination(Icons.Outlined.CheckCircle, Icons.Rounded.CheckCircle, "Hôm nay"),
-    TrayDestination(Icons.Outlined.CalendarMonth, Icons.Rounded.CalendarMonth, "Lịch"),
-    TrayDestination(Icons.Outlined.Alarm, Icons.Rounded.Alarm, "Báo thức"),
-    TrayDestination(Icons.Outlined.Schedule, Icons.Rounded.Schedule, "Deadline"),
-    TrayDestination(Icons.Outlined.Settings, Icons.Rounded.Settings, "Cài đặt")
-)
-
 @Composable
 fun MainScreen(
     storageManager: StorageManager,
@@ -49,6 +44,13 @@ fun MainScreen(
     onThemeModeChanged: (ThemeMode) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val destinations = listOf(
+        TrayDestination(Icons.Outlined.CheckCircle, Icons.Rounded.CheckCircle, stringResource(R.string.text_hom_nay)),
+        TrayDestination(Icons.Outlined.CalendarMonth, Icons.Rounded.CalendarMonth, stringResource(R.string.text_lich)),
+        TrayDestination(Icons.Outlined.Alarm, Icons.Rounded.Alarm, stringResource(R.string.text_bao_thuc)),
+        TrayDestination(Icons.Outlined.Schedule, Icons.Rounded.Schedule, stringResource(R.string.tab_deadline)),
+        TrayDestination(Icons.Outlined.Settings, Icons.Rounded.Settings, stringResource(R.string.text_cai_dat))
+    )
     var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
     var showStreak by rememberSaveable { mutableStateOf(false) }
     var streakRefreshSignal by remember { mutableIntStateOf(0) }
@@ -138,7 +140,7 @@ fun MainScreen(
                                     .togetherWith(fadeOut(tween(TrayMotion.short)) +
                                         slideOutHorizontally(tween(TrayMotion.short)) { -it * direction / 10 })
                             },
-                            label = "Chuyển trang"
+                            label = stringResource(R.string.text_chuyen_trang)
                         ) { tabIndex ->
                             stateHolder.SaveableStateProvider(tabIndex) {
                                 when (tabIndex) {

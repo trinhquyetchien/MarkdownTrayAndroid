@@ -94,8 +94,15 @@ class CalendarViewModel(
             }
         }
 
+        val defaultColor = storageManager.defaultEventColor
+        val dailyTasks = DailyTaskCalendarRepository.load(dailyDir, _uiState.value.selectedYMD, defaultColor)
+        val linkedTemplateIds = dailyTasks.mapNotNull { it.note.takeIf(String::isNotBlank) }.toSet()
+        // Include JSON events (recurring templates & standalone calendar events) dynamically
+        // without creating future .md files. Skip templates already represented by a daily line marker.
+        val dynamicJsonEvents = calendarEvents.filterNot { it.id in linkedTemplateIds && it.repeatDays.isEmpty() }
+
         _uiState.value = _uiState.value.copy(
-            events = DailyTaskCalendarRepository.load(dailyDir, _uiState.value.selectedYMD),
+            events = dailyTasks + dynamicJsonEvents,
             syncInfo = sync
         )
     }
@@ -179,11 +186,13 @@ class CalendarViewModel(
         if (success) {
             calendarEvents = newEvents.filterNot(DailyTaskCalendarRepository::isDailyTask)
             val sync = storageManager.getFileSyncInfo(file)
-            _uiState.value = _uiState.value.copy(
-                events = DailyTaskCalendarRepository.load(File(storageManager.dailyNotesDir), _uiState.value.selectedYMD),
-                syncInfo = sync
-            )
             CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
+            com.trinhquyetchien.markdowntray.widget.WidgetRenderer.updateAll(
+                context, com.trinhquyetchien.markdowntray.widget.WidgetKind.CALENDAR
+            )
+            com.trinhquyetchien.markdowntray.widget.WidgetRenderer.updateAll(
+                context, com.trinhquyetchien.markdowntray.widget.WidgetKind.ALARM
+            )
             loadEvents()
         }
         return success
@@ -200,6 +209,12 @@ class CalendarViewModel(
             if (success) {
                 loadEvents()
                 CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
+                com.trinhquyetchien.markdowntray.widget.WidgetRenderer.updateAll(
+                    context, com.trinhquyetchien.markdowntray.widget.WidgetKind.CALENDAR
+                )
+                com.trinhquyetchien.markdowntray.widget.WidgetRenderer.updateAll(
+                    context, com.trinhquyetchien.markdowntray.widget.WidgetKind.TODAY
+                )
             }
             return success
         }
@@ -245,7 +260,9 @@ class CalendarViewModel(
             )
         }
         if (!CalendarRepository.saveEvents(storageManager.getCalendarFile(), updated)) return false
-        if (days.isNotEmpty() && !DailyTaskCalendarRepository.attachTemplate(File(storageManager.dailyNotesDir), event, templateId)) return false
+        if (!DailyTaskCalendarRepository.attachTemplate(
+                File(storageManager.dailyNotesDir), event, if (days.isNotEmpty()) templateId else ""
+            )) return false
         calendarEvents = updated
         loadEvents()
         CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)

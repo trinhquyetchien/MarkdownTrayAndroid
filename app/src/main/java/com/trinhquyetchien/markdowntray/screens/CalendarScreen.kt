@@ -1,5 +1,8 @@
 package com.trinhquyetchien.markdowntray.screens
 
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.colorResource
+import com.trinhquyetchien.markdowntray.ui.components.TaskReminderSection
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.widget.Toast
@@ -123,8 +126,7 @@ import com.trinhquyetchien.markdowntray.ui.components.TrayChoice
 import com.trinhquyetchien.markdowntray.ui.components.TrayDialog
 import com.trinhquyetchien.markdowntray.ui.components.TrayEmptyState
 import com.trinhquyetchien.markdowntray.ui.components.TrayTopBar
-import com.trinhquyetchien.markdowntray.ui.theme.EventColorOptions
-import com.trinhquyetchien.markdowntray.ui.theme.CalendarSelectionBlue
+import com.trinhquyetchien.markdowntray.R
 import com.trinhquyetchien.markdowntray.ui.theme.TraySize
 import com.trinhquyetchien.markdowntray.ui.theme.TraySpace
 import com.trinhquyetchien.markdowntray.viewmodel.AppViewModelFactory
@@ -199,7 +201,7 @@ fun CalendarScreen(
             TrayTopBar(
                 title = {
                     Text(
-                        text = "Lịch của bạn",
+                        text = stringResource(R.string.text_lich_cua_ban),
                         style = MaterialTheme.typography.headlineMedium
                     )
                 },
@@ -208,7 +210,7 @@ fun CalendarScreen(
                     IconButton(onClick = openDatePicker) {
                         Icon(
                             imageVector = Icons.Rounded.DateRange,
-                            contentDescription = "Chọn ngày",
+                            contentDescription = stringResource(R.string.text_chon_ngay),
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }
@@ -225,7 +227,7 @@ fun CalendarScreen(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
-                Icon(Icons.Rounded.Add, contentDescription = "Thêm sự kiện")
+                Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.text_them_su_kien))
             }
         }
     ) { innerPadding ->
@@ -234,7 +236,7 @@ fun CalendarScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // 1. THANH CHUYỂN ĐỔI CHẾ ĐỘ XEM ("Danh sách" & "Lịch") VÀ THANH ĐIỀU HƯỚNG THỜI GIAN
+            // 1. THANH CHUYỂN ĐỔI CHẾ ĐỘ XEM (stringResource(R.string.text_danh_sach) & stringResource(R.string.text_lich)) VÀ THANH ĐIỀU HƯỚNG THỜI GIAN
             TopTimeNavBar(
                 selectedCalendar = uiState.selectedCalendar,
                 selectedYMD = uiState.selectedYMD,
@@ -253,16 +255,17 @@ fun CalendarScreen(
             val currentDayDisplay = remember(uiState.selectedCalendar.time) {
                 val cal = uiState.selectedCalendar
                 val dayOfWeek = when (cal.get(Calendar.DAY_OF_WEEK)) {
-                    Calendar.MONDAY -> "Thứ Hai"
-                    Calendar.TUESDAY -> "Thứ Ba"
-                    Calendar.WEDNESDAY -> "Thứ Tư"
-                    Calendar.THURSDAY -> "Thứ Năm"
-                    Calendar.FRIDAY -> "Thứ Sáu"
-                    Calendar.SATURDAY -> "Thứ Bảy"
-                    Calendar.SUNDAY -> "Chủ Nhật"
+                    Calendar.MONDAY -> context.getString(R.string.text_thu_hai)
+                    Calendar.TUESDAY -> context.getString(R.string.text_thu_ba)
+                    Calendar.WEDNESDAY -> context.getString(R.string.text_thu_tu)
+                    Calendar.THURSDAY -> context.getString(R.string.text_thu_nam)
+                    Calendar.FRIDAY -> context.getString(R.string.text_thu_sau)
+                    Calendar.SATURDAY -> context.getString(R.string.text_thu_bay)
+                    Calendar.SUNDAY -> context.getString(R.string.text_chu_nhat)
                     else -> ""
                 }
-                "$dayOfWeek, ${cal.get(Calendar.DAY_OF_MONTH)} tháng ${cal.get(Calendar.MONTH) + 1}"
+                context.getString(R.string.calendar_day_date_heading,
+                    dayOfWeek, cal.get(Calendar.DAY_OF_MONTH), cal.get(Calendar.MONTH) + 1)
             }
 
             Text(
@@ -276,7 +279,7 @@ fun CalendarScreen(
             // 2. NỘI DUNG THEO 2 CHẾ ĐỘ XEM: DANH SÁCH HOẶC LỊCH
             when (uiState.viewMode) {
                 CalendarViewMode.DAY -> {
-                    // Chế độ "Danh sách" (Agenda theo mẫu Pasted image (7).png)
+                    // Chế độ stringResource(R.string.text_danh_sach) (Agenda theo mẫu Pasted image (7).png)
                     DayScheduleView(
                         selectedDateYMD = uiState.selectedYMD,
                         todayYMD = uiState.todayYMD,
@@ -292,6 +295,25 @@ fun CalendarScreen(
                         events = uiState.events,
                         scrollState = timelineScrollState,
                         onOccurrenceClick = { occ -> viewModel.setEditingOccurrence(occ) },
+                        onOccurrenceDateTimeChanged = { occ, newDate, newStartH, newStartM, newEndH, newEndM ->
+                            val sStr = String.format(Locale.US, "%sT%02d:%02d:00", newDate, newStartH, newStartM)
+                            val eStr = String.format(Locale.US, "%sT%02d:%02d:00", newDate, newEndH, newEndM)
+                            val updated = occ.event.copy(start = sStr, end = eStr)
+                            if (occ.isRecurring) {
+                                pendingAction = { applyToAll ->
+                                    viewModel.updateRecurringEvent(occ.event, updated, occ.occurrenceDate, applyToAll = applyToAll)
+                                    Toast.makeText(context, context.getString(R.string.text_da_cap_nhat_gio_su_kien), Toast.LENGTH_SHORT).show()
+                                }
+                                showRecurringChoiceDialog = true
+                            } else {
+                                val success = viewModel.updateEvent(updated, occ.event)
+                                Toast.makeText(context, context.getString(if (success) R.string.text_da_cap_nhat_gio else R.string.text_khong_the_cap_nhat_gio), Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        onCreateEventAtTime = { date, hour, minute ->
+                            val start = snapQuarterHour(hour * 60f + minute)
+                            viewModel.setEditingOccurrence(draftOccurrence(date, start, start + 60))
+                        },
                         onCreateEventRange = { date, start, end ->
                             viewModel.setEditingOccurrence(draftOccurrence(date, start, end))
                         },
@@ -300,7 +322,7 @@ fun CalendarScreen(
                     )
                 }
                 CalendarViewMode.TIMELINE -> {
-                    // Chế độ "Lịch" (Timeline 24h hỗ trợ kéo thả mượt mà, tránh va chạm, tap/drag tạo mới)
+                    // Chế độ stringResource(R.string.text_lich) (Timeline 24h hỗ trợ kéo thả mượt mà, tránh va chạm, tap/drag tạo mới)
                     DraggableTimelineView(
                         selectedDateYMD = uiState.selectedYMD,
                         todayYMD = uiState.todayYMD,
@@ -314,12 +336,12 @@ fun CalendarScreen(
                             if (occ.isRecurring) {
                                 pendingAction = { applyToAll ->
                                     viewModel.updateRecurringEvent(occ.event, updated, occ.occurrenceDate, applyToAll = applyToAll)
-                                    Toast.makeText(context, "Đã cập nhật giờ sự kiện", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.text_da_cap_nhat_gio_su_kien), Toast.LENGTH_SHORT).show()
                                 }
                                 showRecurringChoiceDialog = true
                             } else {
                                 val success = viewModel.updateEvent(updated, occ.event)
-                                Toast.makeText(context, if (success) "Đã cập nhật giờ" else "Không thể cập nhật giờ", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(if (success) R.string.text_da_cap_nhat_gio else R.string.text_khong_the_cap_nhat_gio), Toast.LENGTH_SHORT).show()
                             }
                         },
                         onCreateEventAtTime = { hour, minute ->
@@ -347,7 +369,7 @@ fun CalendarScreen(
             onSave = { newEvent ->
                 val success = viewModel.addEvent(newEvent)
                 if (success) {
-                    Toast.makeText(context, "Đã thêm sự kiện", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.text_da_them_su_kien), Toast.LENGTH_SHORT).show()
                 }
                 viewModel.setShowNewEventDialog(false)
             },
@@ -378,7 +400,7 @@ fun CalendarScreen(
                         storageManager.saveDailyTaskReminder(DailyTaskReminder(occ.occurrenceDate, updated.title, rules))
                         com.trinhquyetchien.markdowntray.alarm.CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
                     }
-                    Toast.makeText(context, if (success) "Đã cập nhật task" else "Không thể cập nhật task", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(if (success) R.string.text_da_cap_nhat_task else R.string.text_khong_the_cap_nhat_task), Toast.LENGTH_SHORT).show()
                     if (success) viewModel.setEditingOccurrence(null)
                 },
                 onDelete = {
@@ -387,7 +409,7 @@ fun CalendarScreen(
                         storageManager.saveDailyTaskReminder(DailyTaskReminder(occ.occurrenceDate, occ.event.title, emptyList()))
                         com.trinhquyetchien.markdowntray.alarm.CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
                     }
-                    Toast.makeText(context, if (success) "Đã xóa task" else "Không thể xóa task", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(if (success) R.string.text_da_xoa_task else R.string.text_khong_the_xoa_task), Toast.LENGTH_SHORT).show()
                     if (success) viewModel.setEditingOccurrence(null)
                 }
             )
@@ -403,7 +425,7 @@ fun CalendarScreen(
                 if (isNewFromTimeline) {
                     val success = viewModel.addEvent(updatedEvent)
                     if (success) {
-                        Toast.makeText(context, "Đã tạo sự kiện", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.text_da_tao_su_kien), Toast.LENGTH_SHORT).show()
                     }
                     viewModel.setEditingOccurrence(null)
                 } else if (occ.isRecurring) {
@@ -415,14 +437,14 @@ fun CalendarScreen(
                             applyToAll = applyToAll
                         )
                         if (success) {
-                            Toast.makeText(context, "Đã cập nhật sự kiện", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.text_da_cap_nhat_su_kien), Toast.LENGTH_SHORT).show()
                         }
                     }
                     showRecurringChoiceDialog = true
                 } else {
                     val success = viewModel.updateEvent(updatedEvent)
                     if (success) {
-                        Toast.makeText(context, "Đã cập nhật sự kiện", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.text_da_cap_nhat_su_kien), Toast.LENGTH_SHORT).show()
                     }
                     viewModel.setEditingOccurrence(null)
                 }
@@ -437,14 +459,14 @@ fun CalendarScreen(
                                 applyToAll = applyToAll
                             )
                             if (success) {
-                                Toast.makeText(context, "Đã xóa sự kiện", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.text_da_xoa_su_kien), Toast.LENGTH_SHORT).show()
                             }
                         }
                         showRecurringChoiceDialog = true
                     } else {
                         val success = viewModel.deleteEvent(occ.event.id)
                         if (success) {
-                            Toast.makeText(context, "Đã xóa sự kiện", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.text_da_xoa_su_kien), Toast.LENGTH_SHORT).show()
                         }
                         viewModel.setEditingOccurrence(null)
                     }
@@ -459,8 +481,8 @@ fun CalendarScreen(
                     showRecurringChoiceDialog = false
                     pendingAction = null
                 },
-                title = { Text("Lặp lại công việc", fontWeight = FontWeight.SemiBold) },
-                text = { Text("Công việc này được lặp lại hàng tuần. Bạn muốn áp dụng thay đổi như thế nào?") },
+                title = { Text(stringResource(R.string.text_lap_lai_cong_viec), fontWeight = FontWeight.SemiBold) },
+                text = { Text(stringResource(R.string.text_cong_viec_nay_duoc_lap_lai_hang_tuan_ban_m)) },
                 confirmButton = {
                     TextButton(onClick = {
                         pendingAction?.invoke(true)
@@ -468,7 +490,7 @@ fun CalendarScreen(
                         pendingAction = null
                         viewModel.setEditingOccurrence(null)
                     }) {
-                        Text("Áp dụng cho toàn bộ các lần lặp lại sau này", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Text(stringResource(R.string.text_ap_dung_cho_toan_bo_cac_lan_lap_lai_sau_na), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     }
                 },
                 dismissButton = {
@@ -478,7 +500,7 @@ fun CalendarScreen(
                         pendingAction = null
                         viewModel.setEditingOccurrence(null)
                     }) {
-                        Text("Chỉ áp dụng cho công việc này")
+                        Text(stringResource(R.string.text_chi_ap_dung_cho_cong_viec_nay))
                     }
                 }
             )
@@ -503,6 +525,7 @@ private fun TopTimeNavBar(
     onOpenDatePicker: () -> Unit,
     onViewModeChange: (CalendarViewMode) -> Unit
 ) {
+    val context = LocalContext.current
     val weekDates = remember(selectedCalendar) {
         CalendarUtils.getWeekDates(selectedCalendar)
     }
@@ -511,15 +534,16 @@ private fun TopTimeNavBar(
     Column(Modifier.fillMaxWidth().padding(horizontal = TraySpace.lg)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onOpenDatePicker, modifier = Modifier.weight(1f)) {
-                Text("Tháng ${selectedCalendar.get(Calendar.MONTH) + 1}, ${selectedCalendar.get(Calendar.YEAR)}",
+                Text(stringResource(R.string.calendar_month_year,
+                    selectedCalendar.get(Calendar.MONTH) + 1, selectedCalendar.get(Calendar.YEAR)),
                     style = MaterialTheme.typography.titleMedium)
             }
             IconButton(onClick = onNavigatePrevWeek) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Tuần trước")
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.text_tuan_truoc))
             }
-            TextButton(onClick = onNavigateToday) { Text("Hôm nay") }
+            TextButton(onClick = onNavigateToday) { Text(stringResource(R.string.text_hom_nay)) }
             IconButton(onClick = onNavigateNextWeek) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowForward, "Tuần sau")
+                Icon(Icons.AutoMirrored.Rounded.ArrowForward, stringResource(R.string.text_tuan_sau))
             }
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -533,7 +557,14 @@ private fun TopTimeNavBar(
                     modifier = Modifier.widthIn(min = TraySize.touch).weight(1f)
                         .selectable(selected = isSelected, role = Role.Tab,
                             onClick = { onSelectDate(ymd, dateCal) })
-                        .semantics { contentDescription = "$ymd${if (ymd == todayYMD) ", hôm nay" else ""}${if (hasEvents) ", có lịch hẹn" else ""}" },
+                        .semantics {
+                            contentDescription = context.getString(
+                                R.string.calendar_date_content_description,
+                                ymd,
+                                if (ymd == todayYMD) context.getString(R.string.calendar_today_suffix) else "",
+                                if (hasEvents) context.getString(R.string.calendar_has_events_suffix) else ""
+                            )
+                        },
                     shape = MaterialTheme.shapes.small,
                     color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow,
                     contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
@@ -548,11 +579,11 @@ private fun TopTimeNavBar(
             }
         }
         Row(Modifier.fillMaxWidth().padding(vertical = TraySpace.md), horizontalArrangement = Arrangement.spacedBy(TraySpace.sm)) {
-            TrayChoice("Danh sách", viewMode == CalendarViewMode.DAY,
+            TrayChoice(stringResource(R.string.text_danh_sach), viewMode == CalendarViewMode.DAY,
                 { onViewModeChange(CalendarViewMode.DAY) }, Modifier.weight(1f))
-            TrayChoice("1 ngày", viewMode == CalendarViewMode.TIMELINE,
+            TrayChoice(stringResource(R.string.text_1_ngay), viewMode == CalendarViewMode.TIMELINE,
                 { onViewModeChange(CalendarViewMode.TIMELINE) }, Modifier.weight(1f))
-            TrayChoice("3 ngày", viewMode == CalendarViewMode.THREE_DAY,
+            TrayChoice(stringResource(R.string.text_3_ngay), viewMode == CalendarViewMode.THREE_DAY,
                 { onViewModeChange(CalendarViewMode.THREE_DAY) }, Modifier.weight(1f))
         }
     }
@@ -912,7 +943,7 @@ private fun DraggableEventBlock(
 
     // Ô bóng xanh hiển thị vị trí dự kiến đặt xuống khi đang kéo
     if (isDragging) {
-        val dropHighlight = Color(0xFF0A84FF)
+        val dropHighlight = colorResource(R.color.tray_drop_highlight)
         Surface(
             modifier = Modifier
                 .offset(x = offsetX, y = snappedTopDp)
@@ -1016,7 +1047,7 @@ private fun DraggableEventBlock(
                         Spacer(modifier = Modifier.width(TraySpace.xs))
                         Icon(
                             imageVector = Icons.Rounded.NotificationsActive,
-                            contentDescription = "Báo thức",
+                            contentDescription = stringResource(R.string.text_bao_thuc),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(13.dp)
                         )
@@ -1031,7 +1062,7 @@ private fun DraggableEventBlock(
 
             Icon(
                 imageVector = Icons.Rounded.TouchApp,
-                contentDescription = "Kéo để đổi giờ",
+                contentDescription = stringResource(R.string.text_keo_de_doi_gio),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(14.dp)
             )
@@ -1040,7 +1071,7 @@ private fun DraggableEventBlock(
 }
 
 // -------------------------------------------------------------
-// Chế độ "Danh sách": Agenda nhiều ngày tối giản theo mẫu Pasted image (7).png
+// Chế độ stringResource(R.string.text_danh_sach): Agenda nhiều ngày tối giản theo mẫu Pasted image (7).png
 // -------------------------------------------------------------
 @Composable
 private fun DayScheduleView(
@@ -1080,8 +1111,8 @@ private fun DayScheduleView(
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             TrayEmptyState(
                 Icons.Rounded.Event,
-                "Một ngày còn trống",
-                "Chạm + để thêm công việc hoặc lịch hẹn cho ngày này."
+                stringResource(R.string.text_mot_ngay_con_trong),
+                stringResource(R.string.text_cham_de_them_cong_viec_hoac_lich_hen_cho_n)
             )
         }
     } else {
@@ -1119,7 +1150,7 @@ private fun DayScheduleView(
                                         horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
                                         Text(
-                                            text = "H.NAY",
+                                            text = stringResource(R.string.calendar_today_badge),
                                             style = MaterialTheme.typography.labelSmall,
                                             fontSize = 9.sp,
                                             fontWeight = FontWeight.Bold,
@@ -1167,7 +1198,7 @@ private fun DayScheduleView(
                         ) {
                             if (occs.isEmpty()) {
                                 Text(
-                                    text = "Không có sự kiện",
+                                    text = stringResource(R.string.text_khong_co_su_kien),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(vertical = 8.dp)
@@ -1195,11 +1226,12 @@ private fun AgendaEventRow(
     onClick: () -> Unit
 ) {
     val ev = occurrence.event
+    val fallbackColor = colorResource(R.color.tray_daily_task)
     val eventColor = remember(ev.color) {
         try {
             Color(android.graphics.Color.parseColor(ev.color))
         } catch (_: Exception) {
-            Color(0xFF0F766E)
+            fallbackColor
         }
     }
     Row(
@@ -1243,7 +1275,7 @@ private fun AgendaEventRow(
         if (occurrence.isRecurring) {
             Icon(
                 imageVector = Icons.Rounded.Repeat,
-                contentDescription = "Lặp lại",
+                contentDescription = stringResource(R.string.text_lap_lai),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(14.dp)
             )
@@ -1270,7 +1302,7 @@ private fun DailyTaskTimeDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Task từ ghi chú hằng ngày") },
+        title = { Text(stringResource(R.string.text_task_tu_ghi_chu_hang_ngay)) },
         text = {
             Column(
                 modifier = Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState()),
@@ -1279,7 +1311,7 @@ private fun DailyTaskTimeDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Nội dung task") },
+                    label = { Text(stringResource(R.string.text_noi_dung_task)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1287,14 +1319,14 @@ private fun DailyTaskTimeDialog(
                     OutlinedButton(onClick = {
                         val (hour, minute) = CalendarUtils.parseTime(start)
                         TimePickerDialog(context, { _, h, m -> start = String.format(Locale.US, "%02d:%02d", h, m) }, hour, minute, true).show()
-                    }, modifier = Modifier.weight(1f)) { Text("Từ $start") }
+                    }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.calendar_from_time, start)) }
                     OutlinedButton(onClick = {
                         val (hour, minute) = CalendarUtils.parseTime(end)
                         TimePickerDialog(context, { _, h, m -> end = String.format(Locale.US, "%02d:%02d", h, m) }, hour, minute, true).show()
-                    }, modifier = Modifier.weight(1f)) { Text("Đến $end") }
+                    }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.calendar_to_time, end)) }
                 }
-                Text("Giờ sẽ được lưu trong file Markdown của ngày này.", style = MaterialTheme.typography.bodySmall)
-                Text("Lặp lại hàng tuần", style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.text_gio_se_duoc_luu_trong_file_markdown_cua_ng), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.text_lap_lai_hang_tuan), style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf(1 to "T2", 2 to "T3", 3 to "T4", 4 to "T5", 5 to "T6", 6 to "T7", 0 to "CN").forEach { (day, label) ->
                         FilterChip(
@@ -1310,7 +1342,7 @@ private fun DailyTaskTimeDialog(
         confirmButton = {
             TextButton(onClick = {
                 if (title.isBlank() || end <= start) {
-                    Toast.makeText(context, "Kiểm tra nội dung và giờ kết thúc", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.text_kiem_tra_noi_dung_va_gio_ket_thuc), Toast.LENGTH_SHORT).show()
                 } else {
                     onSave(event.copy(
                         title = title.trim(),
@@ -1318,12 +1350,12 @@ private fun DailyTaskTimeDialog(
                         end = event.end.take(11) + end + ":00"
                     ), rules, repeatDays.toList())
                 }
-            }) { Text("Lưu") }
+            }) { Text(stringResource(R.string.text_luu)) }
         },
         dismissButton = {
             Row {
-                TextButton(onClick = onDelete) { Text("Xóa", color = MaterialTheme.colorScheme.error) }
-                TextButton(onClick = onDismiss) { Text("Hủy") }
+                TextButton(onClick = onDelete) { Text(stringResource(R.string.text_xoa), color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.text_huy)) }
             }
         }
     )
@@ -1348,7 +1380,11 @@ private fun EventEditDialog(
 
     var title by remember { mutableStateOf(existingEvent?.title ?: "") }
     var note by remember { mutableStateOf(existingEvent?.note ?: "") }
-    var selectedColor by remember { mutableStateOf(existingEvent?.color ?: "#0F766E") }
+    var selectedColor by remember {
+        mutableStateOf(
+            existingEvent?.color ?: StorageManager(context).defaultEventColor
+        )
+    }
 
     // Editing any occurrence edits the series; preserve its original anchor date.
     var dateStr by remember { mutableStateOf(existingEvent?.start?.take(10) ?: occurrenceDate) }
@@ -1375,11 +1411,10 @@ private fun EventEditDialog(
     var startTime by remember { mutableStateOf(initialStart) }
     var endTime by remember { mutableStateOf(initialEnd) }
 
-    // Tính năng Báo thức / Nhắc nhở
-    var alarmEnabled by remember { mutableStateOf(existingEvent?.alarmEnabled ?: false) }
-    var alarmLeadMinutes by remember { mutableIntStateOf(existingEvent?.alarmLeadMinutes ?: 0) }
-    var reminderType by remember { mutableStateOf(existingEvent?.reminderType ?: ReminderType.ALARM) }
-    var reminders by remember { mutableStateOf(existingEvent?.activeReminders() ?: emptyList()) }
+    // Mutually exclusive reminder configuration: "ALARM", "NOTIFICATION", or "NONE"
+    var reminderMode by remember { mutableStateOf(existingEvent?.resolvedReminderMode() ?: "NONE") }
+    var alarmLeadMinutes by remember { mutableIntStateOf((existingEvent?.alarmLeadMinutes ?: 0).coerceIn(0, 60)) }
+    var notificationCount by remember { mutableIntStateOf((existingEvent?.notificationCount ?: 1).coerceIn(1, 20)) }
 
     val repeatDays = remember {
         mutableStateListOf<Int>().apply {
@@ -1387,9 +1422,19 @@ private fun EventEditDialog(
         }
     }
 
-    val colorOptions = remember(selectedColor) {
-        if (EventColorOptions.any { it.equals(selectedColor, ignoreCase = true) }) EventColorOptions
-        else listOf(selectedColor) + EventColorOptions
+    val eventColorOptions = remember(context) {
+        val colors = context.resources.obtainTypedArray(R.array.event_color_options)
+        try {
+            List(colors.length()) { index ->
+                String.format(Locale.US, "#%06X", colors.getColor(index, 0) and 0xFFFFFF)
+            }
+        } finally {
+            colors.recycle()
+        }
+    }
+    val colorOptions = remember(selectedColor, eventColorOptions) {
+        if (eventColorOptions.any { it.equals(selectedColor, ignoreCase = true) }) eventColorOptions
+        else listOf(selectedColor) + eventColorOptions
     }
 
     val weekDays = listOf(
@@ -1403,11 +1448,11 @@ private fun EventEditDialog(
     )
 
     val alarmLeadOptions = listOf(
-        Pair(0, "Đúng giờ"),
-        Pair(5, "Trước 5p"),
-        Pair(15, "Trước 15p"),
-        Pair(30, "Trước 30p"),
-        Pair(60, "Trước 1h")
+        Pair(0, stringResource(R.string.text_dung_gio)),
+        Pair(5, stringResource(R.string.text_truoc_5p)),
+        Pair(15, stringResource(R.string.text_truoc_15p)),
+        Pair(30, stringResource(R.string.text_truoc_30p)),
+        Pair(60, stringResource(R.string.text_truoc_1h))
     )
 
     TrayDialog(onDismiss = onDismiss) {
@@ -1418,13 +1463,13 @@ private fun EventEditDialog(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = if (existingEvent == null) "Thêm công việc" else "Chi tiết công việc",
+                text = if (existingEvent == null) stringResource(R.string.text_them_cong_viec) else stringResource(R.string.text_chi_tiet_cong_viec),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f)
             )
             IconButton(onClick = onDismiss, modifier = Modifier.size(TraySize.touch)) {
-                Icon(Icons.Rounded.Close, contentDescription = "Đóng", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.text_dong), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
@@ -1434,8 +1479,8 @@ private fun EventEditDialog(
         OutlinedTextField(
             value = title,
             onValueChange = { title = it },
-            label = { Text("Tiêu đề") },
-            placeholder = { Text("Bạn định làm gì?") },
+            label = { Text(stringResource(R.string.text_tieu_de)) },
+            placeholder = { Text(stringResource(R.string.text_ban_dinh_lam_gi)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             shape = MaterialTheme.shapes.small
@@ -1447,7 +1492,7 @@ private fun EventEditDialog(
         OutlinedTextField(
             value = note,
             onValueChange = { note = it },
-            label = { Text("Ghi chú / Mô tả") },
+            label = { Text(stringResource(R.string.text_ghi_chu_mo_ta)) },
             modifier = Modifier.fillMaxWidth(),
             maxLines = 3,
             shape = MaterialTheme.shapes.small
@@ -1467,7 +1512,8 @@ private fun EventEditDialog(
         ) {
             Icon(Icons.Rounded.DateRange, contentDescription = null)
             Spacer(Modifier.width(TraySpace.sm))
-            Text(if (repeatDays.isEmpty()) "Ngày: $dateStr" else "Bắt đầu lặp: $dateStr")
+            Text(if (repeatDays.isEmpty()) stringResource(R.string.calendar_selected_date, dateStr)
+                else stringResource(R.string.calendar_repeat_start_date, dateStr))
         }
 
         Spacer(modifier = Modifier.height(TraySpace.md))
@@ -1489,7 +1535,7 @@ private fun EventEditDialog(
                 shape = MaterialTheme.shapes.small
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Bắt đầu", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.text_bat_dau), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(startTime, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 }
             }
@@ -1506,7 +1552,7 @@ private fun EventEditDialog(
                 shape = MaterialTheme.shapes.small
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Kết thúc", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.text_ket_thuc), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(endTime, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 }
             }
@@ -1514,12 +1560,19 @@ private fun EventEditDialog(
 
         Spacer(modifier = Modifier.height(TraySpace.lg))
 
-        MultiReminderEditor(reminders, { reminders = it })
+        TaskReminderSection(
+            mode = reminderMode,
+            onModeChange = { reminderMode = it },
+            alarmLeadMinutes = alarmLeadMinutes,
+            onAlarmLeadMinutesChange = { alarmLeadMinutes = it.coerceIn(0, 60) },
+            notificationCount = notificationCount,
+            onNotificationCountChange = { notificationCount = it.coerceIn(1, 20) }
+        )
 
         Spacer(modifier = Modifier.height(TraySpace.lg))
 
         // Color picker
-        Text("Màu sắc", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.text_mau_sac), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
         Spacer(modifier = Modifier.height(6.dp))
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
@@ -1533,7 +1586,7 @@ private fun EventEditDialog(
                 Box(
                     modifier = Modifier
                         .size(TraySize.touch)
-                        .semantics { contentDescription = "Màu $hex" }
+                        .semantics { contentDescription = context.getString(R.string.calendar_color_content_description, hex) }
                         .clip(CircleShape)
                         .background(color)
                         .selectable(selected = isSelected, role = Role.RadioButton) { selectedColor = hex }
@@ -1546,7 +1599,7 @@ private fun EventEditDialog(
                     if (isSelected) {
                         Icon(
                             Icons.Rounded.Check,
-                            contentDescription = "Đã chọn",
+                            contentDescription = stringResource(R.string.text_da_chon),
                             tint = if (color.luminance() > 0.5f) Color.Black else Color.White
                         )
                     }
@@ -1557,7 +1610,7 @@ private fun EventEditDialog(
         Spacer(modifier = Modifier.height(TraySpace.lg))
 
         // Repeat Days Selector
-        Text("Lặp lại hàng tuần", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.text_lap_lai_hang_tuan), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
         Spacer(modifier = Modifier.height(6.dp))
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
@@ -1589,10 +1642,10 @@ private fun EventEditDialog(
 
         if (repeatDays.isNotEmpty()) {
             Spacer(modifier = Modifier.height(TraySpace.md))
-            Text("Thời hạn lặp", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.text_thoi_han_lap), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(TraySpace.sm)) {
-                TrayChoice(label = "Không giới hạn", selected = repeatEndDate == null, onClick = { repeatEndDate = null })
-                TrayChoice(label = "Đến ngày", selected = repeatEndDate != null, onClick = { repeatEndDate = repeatEndDate ?: dateStr })
+                TrayChoice(label = stringResource(R.string.text_khong_gioi_han), selected = repeatEndDate == null, onClick = { repeatEndDate = null })
+                TrayChoice(label = stringResource(R.string.text_den_ngay), selected = repeatEndDate != null, onClick = { repeatEndDate = repeatEndDate ?: dateStr })
             }
             if (repeatEndDate != null) {
                 OutlinedButton(onClick = {
@@ -1600,9 +1653,9 @@ private fun EventEditDialog(
                     DatePickerDialog(context, { _, year, month, day ->
                         repeatEndDate = String.format(Locale.US, "%04d-%02d-%02d", year, month + 1, day)
                     }, parts[0], parts[1] - 1, parts[2]).show()
-                }) { Text("Ngày kết thúc: $repeatEndDate") }
+                }) { Text(stringResource(R.string.calendar_repeat_end_date, repeatEndDate.orEmpty())) }
                 if (repeatEndDate!! < dateStr) {
-                    Text("Ngày kết thúc phải từ ngày bắt đầu trở đi", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.text_ngay_ket_thuc_phai_tu_ngay_bat_dau_tro_di), color = MaterialTheme.colorScheme.error)
                 }
             }
         }
@@ -1617,12 +1670,12 @@ private fun EventEditDialog(
         ) {
             if (onDelete != null) {
                 IconButton(onClick = onDelete) {
-                    Icon(Icons.Rounded.Delete, contentDescription = "Xóa công việc", tint = MaterialTheme.colorScheme.error)
+                    Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.text_xoa_cong_viec), tint = MaterialTheme.colorScheme.error)
                 }
             }
 
             TextButton(onClick = onDismiss) {
-                Text("Hủy")
+                Text(stringResource(R.string.text_huy))
             }
 
             Spacer(modifier = Modifier.width(TraySpace.sm))
@@ -1630,16 +1683,26 @@ private fun EventEditDialog(
             Button(
                 onClick = {
                     if (endTime <= startTime) {
-                        Toast.makeText(context, "Giờ kết thúc phải sau giờ bắt đầu", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.text_gio_ket_thuc_phai_sau_gio_bat_dau), Toast.LENGTH_SHORT).show()
                         return@Button
                     }
                     if (repeatDays.isNotEmpty() && repeatEndDate != null && repeatEndDate!! < dateStr) {
-                        Toast.makeText(context, "Ngày kết thúc lặp không hợp lệ", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.text_ngay_ket_thuc_lap_khong_hop_le), Toast.LENGTH_SHORT).show()
                         return@Button
                     }
-                    val cleanTitle = title.trim().ifEmpty { "Không tiêu đề" }
+                    val cleanTitle = title.trim().ifEmpty { context.getString(R.string.text_khong_tieu_de) }
                     val startDateTime = "${dateStr}T${startTime}:00"
                     val endDateTime = "${dateStr}T${endTime}:00"
+
+                    val isAlarm = reminderMode == "ALARM"
+                    val isNotif = reminderMode == "NOTIFICATION"
+                    val clampedLead = alarmLeadMinutes.coerceIn(0, 60)
+                    val clampedCount = notificationCount.coerceIn(1, 20)
+                    val computedReminders = when (reminderMode) {
+                        "ALARM" -> listOf(ReminderRule(ReminderType.ALARM, clampedLead))
+                        "NOTIFICATION" -> listOf(ReminderRule(ReminderType.NOTIFICATION, 0))
+                        else -> emptyList()
+                    }
 
                     val event = CalendarEvent(
                         id = existingEvent?.id ?: System.currentTimeMillis().toString(),
@@ -1651,16 +1714,19 @@ private fun EventEditDialog(
                         repeatDays = repeatDays.toList(),
                         exceptionDates = existingEvent?.exceptionDates ?: emptyList(),
                         untilDate = if (repeatDays.isNotEmpty()) repeatEndDate?.let(CalendarUtils::nextDate) else null,
-                        alarmEnabled = reminders.isNotEmpty(),
-                        alarmLeadMinutes = alarmLeadMinutes,
-                        reminderType = reminderType,
-                        reminders = reminders
+                        alarmEnabled = isAlarm,
+                        alarmLeadMinutes = if (isAlarm) clampedLead else 0,
+                        reminderType = if (isNotif) ReminderType.NOTIFICATION else ReminderType.ALARM,
+                        reminders = computedReminders,
+                        notificationEnabled = isNotif,
+                        notificationCount = if (isNotif) clampedCount else 1,
+                        completed = existingEvent?.completed ?: false
                     )
                     onSave(event)
                 },
                 shape = MaterialTheme.shapes.small
             ) {
-                Text("Lưu", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.text_luu), fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -1673,6 +1739,7 @@ private fun CalendarSelectionPreview(
     hourHeight: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier
 ) {
+    val selectionBlue = colorResource(R.color.tray_selection)
     val top = hourHeight * (startMinutes / 60f)
     val height = hourHeight * ((endMinutes - startMinutes) / 60f)
     Box(
@@ -1680,10 +1747,10 @@ private fun CalendarSelectionPreview(
             .offset(y = top)
             .height(height)
             .drawBehind {
-                drawRoundRect(CalendarSelectionBlue.copy(alpha = 0.2f), cornerRadius =
+                drawRoundRect(selectionBlue.copy(alpha = 0.2f), cornerRadius =
                     androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()))
                 drawRoundRect(
-                    CalendarSelectionBlue,
+                    selectionBlue,
                     cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()),
                     style = Stroke(width = 2.dp.toPx(),
                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 5.dp.toPx())))
@@ -1692,7 +1759,7 @@ private fun CalendarSelectionPreview(
             .padding(TraySpace.xs)
     ) {
         Text(
-            text = String.format(Locale.US, "%02d:%02d–%02d:%02d",
+            text = String.format(Locale.US, stringResource(R.string.text_02d_02d_02d_02d),
                 startMinutes / 60, startMinutes % 60, endMinutes / 60, endMinutes % 60),
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
@@ -1709,6 +1776,8 @@ private fun ThreeDayTimelineView(
     events: List<CalendarEvent>,
     scrollState: ScrollState,
     onOccurrenceClick: (CalendarOccurrence) -> Unit,
+    onOccurrenceDateTimeChanged: (occ: CalendarOccurrence, newDate: String, startH: Int, startM: Int, endH: Int, endM: Int) -> Unit,
+    onCreateEventAtTime: (date: String, hour: Int, minute: Int) -> Unit,
     onCreateEventRange: (date: String, startMinutes: Int, endMinutes: Int) -> Unit,
     onNavigateDays: (Int) -> Unit,
     modifier: Modifier = Modifier
@@ -1738,6 +1807,9 @@ private fun ThreeDayTimelineView(
     val scrollStepPx = with(LocalDensity.current) { 24.dp.toPx() }
     val swipeThresholdPx = with(LocalDensity.current) { 72.dp.toPx() }
     var horizontalDrag by remember(startDateYMD) { mutableFloatStateOf(0f) }
+    val nowCal = remember(todayYMD) { Calendar.getInstance() }
+    val nowMinutes = nowCal.get(Calendar.HOUR_OF_DAY) * 60 + nowCal.get(Calendar.MINUTE)
+    var columnWidthPx by remember { mutableFloatStateOf(1f) }
 
     Column(modifier = modifier.fillMaxSize()
         .pointerInput(startDateYMD, swipeThresholdPx) {
@@ -1812,19 +1884,29 @@ private fun ThreeDayTimelineView(
                 }
 
                 // 3 cột ngày
-                days.forEach { (ymd, _) ->
+                days.forEachIndexed { dayIndex, (ymd, _) ->
                     val occs = dayOccurrencesMap[ymd].orEmpty()
+                    val layouts = remember(occs) { computeCollisionLayout(occs) }
                     var selectionAnchor by remember(ymd) { mutableIntStateOf(-1) }
                     var selectionStart by remember(ymd) { mutableIntStateOf(-1) }
                     var selectionEnd by remember(ymd) { mutableIntStateOf(-1) }
-                    Box(
+                    BoxWithConstraints(
                         modifier = Modifier
                             .weight(1f)
                             .height(hourHeight * 24)
                             .padding(horizontal = 2.dp)
                     ) {
-                        // Đường kẻ ngang mỗi giờ
+                        val colWidth = maxWidth
+                        columnWidthPx = with(LocalDensity.current) { colWidth.toPx().coerceAtLeast(1f) }
+
+                        // Đường kẻ ngang mỗi giờ + tap để tạo mới
                         Column(modifier = Modifier.fillMaxSize()
+                            .pointerInput(ymd, hourHeightPx) {
+                                detectTapGestures { offset ->
+                                    val mins = snapQuarterHour(offset.y / hourHeightPx * 60f)
+                                    onCreateEventAtTime(ymd, mins / 60, mins % 60)
+                                }
+                            }
                             .pointerInput(ymd, hourHeightPx) {
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = { offset ->
@@ -1872,40 +1954,108 @@ private fun ThreeDayTimelineView(
                             }
                         }
 
+                        if (ymd == todayYMD) {
+                            val nowOffsetDp = (nowMinutes / 60f) * hourHeight.value
+                            Box(
+                                modifier = Modifier
+                                    .offset(y = nowOffsetDp.dp)
+                                    .fillMaxWidth()
+                                    .height(2.dp)
+                                    .background(MaterialTheme.colorScheme.error)
+                            )
+                        }
+
                         if (selectionStart >= 0 && selectionEnd > selectionStart) {
                             CalendarSelectionPreview(selectionStart, selectionEnd, hourHeight,
                                 modifier = Modifier.fillMaxWidth())
                         }
 
-                        // Các sự kiện trong ngày
-                        occs.forEach { occ ->
+                        // Các sự kiện trong ngày (tránh va chạm + kéo thả đổi giờ & đổi ngày)
+                        layouts.forEach { layout ->
+                            val occ = layout.occurrence
                             val startMins = occ.startHour * 60 + occ.startMinute
-                            val endMins = (occ.endHour * 60 + occ.endMinute).coerceAtLeast(startMins + 30)
-                            val topDp = (startMins / 60f) * hourHeight.value
-                            val heightDp = ((endMins - startMins) / 60f * hourHeight.value).coerceAtLeast(24f)
+                            val durationMins = ((occ.endHour * 60 + occ.endMinute) - startMins).coerceAtLeast(30)
                             val evColor = try {
                                 Color(android.graphics.Color.parseColor(occ.event.color))
                             } catch (_: Exception) {
                                 MaterialTheme.colorScheme.primary
                             }
+                            val itemWidth = colWidth / layout.totalColumns.coerceAtLeast(1)
+                            val itemOffsetX = itemWidth * layout.columnIndex
+                            val baseXPx = with(LocalDensity.current) { itemOffsetX.roundToPx() }
+                            val topDp = (startMins / 60f) * hourHeight.value
+                            val baseYPx = with(LocalDensity.current) { topDp.dp.roundToPx() }
+
+                            var dragOffsetY by remember(occ.event.id, ymd) { mutableFloatStateOf(0f) }
+                            var dragOffsetX by remember(occ.event.id, ymd) { mutableFloatStateOf(0f) }
+                            var isDragging by remember(occ.event.id, ymd) { mutableStateOf(false) }
+
+                            val heightDp = (durationMins / 60f * hourHeight.value).coerceAtLeast(24f)
 
                             Surface(
                                 modifier = Modifier
-                                    .padding(horizontal = 2.dp)
-                                    .offset(y = topDp.dp)
-                                    .fillMaxWidth()
+                                    .offset {
+                                        IntOffset(
+                                            x = baseXPx + dragOffsetX.roundToInt(),
+                                            y = baseYPx + dragOffsetY.roundToInt()
+                                        )
+                                    }
+                                    .width(itemWidth - 2.dp)
                                     .height(heightDp.dp)
-                                    .border(1.dp, evColor.copy(alpha = 0.5f), MaterialTheme.shapes.small)
-                                    .clickable { onOccurrenceClick(occ) },
+                                    .border(
+                                        if (isDragging) 2.dp else 1.dp,
+                                        if (isDragging) MaterialTheme.colorScheme.primary else evColor.copy(alpha = 0.5f),
+                                        MaterialTheme.shapes.small
+                                    )
+                                    .clickable { if (!isDragging) onOccurrenceClick(occ) }
+                                    .pointerInput(occ.event.id, ymd, dayIndex, hourHeightPx, columnWidthPx) {
+                                        detectDragGesturesAfterLongPress(
+                                            onDragStart = {
+                                                isDragging = true
+                                                dragOffsetX = 0f
+                                                dragOffsetY = 0f
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            },
+                                            onDrag = { change, dragAmount ->
+                                                change.consume()
+                                                dragOffsetX += dragAmount.x
+                                                dragOffsetY += dragAmount.y
+                                            },
+                                            onDragEnd = {
+                                                val deltaMins = snapQuarterHour(dragOffsetY / hourHeightPx * 60f)
+                                                val newStart = (startMins + deltaMins).coerceIn(0, 1440 - durationMins)
+                                                val newEnd = (newStart + durationMins).coerceAtMost(1439)
+                                                val dayShift = kotlin.math.round(dragOffsetX / columnWidthPx).toInt()
+                                                val targetIdx = (dayIndex + dayShift).coerceIn(0, days.lastIndex)
+                                                val targetDate = days[targetIdx].first
+                                                isDragging = false
+                                                dragOffsetX = 0f
+                                                dragOffsetY = 0f
+                                                if (targetDate != ymd || newStart != startMins) {
+                                                    onOccurrenceDateTimeChanged(
+                                                        occ, targetDate,
+                                                        newStart / 60, newStart % 60,
+                                                        newEnd / 60, newEnd % 60
+                                                    )
+                                                }
+                                            },
+                                            onDragCancel = {
+                                                isDragging = false
+                                                dragOffsetX = 0f
+                                                dragOffsetY = 0f
+                                            }
+                                        )
+                                    },
                                 shape = MaterialTheme.shapes.small,
-                                color = evColor.copy(alpha = 0.16f).compositeOver(MaterialTheme.colorScheme.surface),
-                                tonalElevation = 0.dp
+                                color = evColor.copy(alpha = if (isDragging) 0.30f else 0.16f)
+                                    .compositeOver(MaterialTheme.colorScheme.surface),
+                                tonalElevation = if (isDragging) 4.dp else 0.dp
                             ) {
                                 Row(modifier = Modifier.fillMaxSize()) {
                                     Box(
                                         modifier = Modifier
                                             .width(3.dp)
-                                            .height(heightDp.dp)
+                                            .fillMaxHeight()
                                             .background(evColor)
                                     )
                                     Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)) {

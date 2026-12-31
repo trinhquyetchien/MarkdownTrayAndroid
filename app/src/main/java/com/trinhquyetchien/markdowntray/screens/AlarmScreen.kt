@@ -2,6 +2,10 @@
 
 package com.trinhquyetchien.markdowntray.screens
 
+import com.trinhquyetchien.markdowntray.R
+import com.trinhquyetchien.markdowntray.data.ReminderRule
+import com.trinhquyetchien.markdowntray.ui.components.TaskReminderSection
+
 import android.app.AlarmManager
 import android.app.TimePickerDialog
 import android.content.Context
@@ -77,6 +81,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -152,7 +157,7 @@ fun AlarmScreen(
     ) { granted ->
         if (granted) notificationsEnabled = true
         if (!granted) {
-            Toast.makeText(context, "Cần cấp quyền thông báo để chuông báo thức hoạt động", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, context.getString(R.string.text_can_cap_quyen_thong_bao_de_chuong_bao_thuc), Toast.LENGTH_LONG).show()
         }
     }
     val exactAlarmSettingsLauncher = rememberLauncherForActivityResult(
@@ -179,7 +184,7 @@ fun AlarmScreen(
             CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
             true
         } else {
-            Toast.makeText(context, "Không lưu được báo thức", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, context.getString(R.string.text_khong_luu_duoc_bao_thuc), Toast.LENGTH_LONG).show()
             false
         }
     }
@@ -194,14 +199,14 @@ fun AlarmScreen(
     val selectedDateLabel = remember(selectedDayOffset, selectedDateCal) {
         val dm = SimpleDateFormat("dd/MM", Locale.getDefault()).format(selectedDateCal.time)
         when (selectedDayOffset) {
-            0 -> "Hôm nay · $dm"
-            1 -> "Ngày mai · $dm"
-            -1 -> "Hôm qua · $dm"
+            0 -> context.getString(R.string.alarm_today_date, dm)
+            1 -> context.getString(R.string.alarm_tomorrow_date, dm)
+            -1 -> context.getString(R.string.alarm_yesterday_date, dm)
             else -> {
                 val dow = SimpleDateFormat("EEEE", Locale.forLanguageTag("vi-VN"))
                     .format(selectedDateCal.time)
                     .replaceFirstChar { it.uppercase() }
-                "$dow · $dm"
+                context.getString(R.string.alarm_weekday_date, dow, dm)
             }
         }
     }
@@ -225,9 +230,10 @@ fun AlarmScreen(
             TrayTopBar(
                 title = {
                     Column {
-                        Text(text = "Báo thức", style = MaterialTheme.typography.headlineMedium)
+                        Text(text = stringResource(R.string.text_bao_thuc), style = MaterialTheme.typography.headlineMedium)
                         Text(
-                            text = if (totalAlarmCount == 0) "Sẵn sàng cho lịch nhắc của bạn" else "$totalAlarmCount lịch nhắc đang được quản lý",
+                            text = if (totalAlarmCount == 0) stringResource(R.string.text_san_sang_cho_lich_nhac_cua_ban)
+                                else stringResource(R.string.alarm_managed_count, totalAlarmCount),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -261,7 +267,7 @@ fun AlarmScreen(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
-                Icon(Icons.Rounded.Add, contentDescription = "Thêm báo thức mới")
+                Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.text_them_bao_thuc_moi))
             }
         }
     ) { innerPadding ->
@@ -297,7 +303,7 @@ fun AlarmScreen(
             // 1. Mục Báo thức cố định (luôn hiển thị)
             item {
                 Text(
-                    text = "Báo thức cố định",
+                    text = stringResource(R.string.text_bao_thuc_co_dinh),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
@@ -309,9 +315,9 @@ fun AlarmScreen(
                 item {
                     TrayEmptyState(
                         Icons.Rounded.AlarmOff,
-                        "Chưa có báo thức cố định",
-                        "Nhấn + để thêm báo thức cố định.",
-                        action = { OutlinedButton(onClick = { showNewStandaloneAlarmDialog = true }) { Text("Thêm báo thức") } }
+                        stringResource(R.string.text_chua_co_bao_thuc_co_dinh),
+                        stringResource(R.string.text_nhan_de_them_bao_thuc_co_dinh),
+                        action = { OutlinedButton(onClick = { showNewStandaloneAlarmDialog = true }) { Text(stringResource(R.string.text_them_bao_thuc)) } }
                     )
                 }
             } else {
@@ -323,7 +329,8 @@ fun AlarmScreen(
                                 if (it.id == alarm.id) it.copy(isEnabled = isChecked) else it
                             }
                             if (updateStandaloneAlarmsList(updated)) {
-                                val msg = if (isChecked) "Đã bật báo thức" else "Đã tắt báo thức"
+                                val msg = if (isChecked) context.getString(R.string.text_da_bat_bao_thuc)
+                                    else context.getString(R.string.text_da_tat_bao_thuc)
                                 Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                             }
                         },
@@ -341,7 +348,7 @@ fun AlarmScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Báo thức từ Lịch công việc",
+                        text = stringResource(R.string.text_bao_thuc_tu_lich_cong_viec),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
@@ -353,7 +360,7 @@ fun AlarmScreen(
                         ) {
                             Icon(
                                 Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Ngày trước",
+                                contentDescription = stringResource(R.string.text_ngay_truoc),
                                 modifier = Modifier.size(18.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -377,7 +384,7 @@ fun AlarmScreen(
                         ) {
                             Icon(
                                 Icons.AutoMirrored.Rounded.ArrowForward,
-                                contentDescription = "Ngày sau",
+                                contentDescription = stringResource(R.string.text_ngay_sau),
                                 modifier = Modifier.size(18.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -394,7 +401,7 @@ fun AlarmScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "Không có báo thức lịch nào trong ngày này.",
+                            text = stringResource(R.string.text_khong_co_bao_thuc_lich_nao_trong_ngay_nay),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = TraySpace.lg, vertical = 14.dp)
@@ -412,7 +419,8 @@ fun AlarmScreen(
                             val updated = occ.event.copy(alarmEnabled = isEnabled)
                             val success = viewModel.updateEvent(updated)
                             if (success) {
-                                val msg = if (isEnabled) "Đã bật báo thức lịch" else "Đã tắt báo thức lịch"
+                                val msg = if (isEnabled) context.getString(R.string.text_da_bat_bao_thuc_lich)
+                                    else context.getString(R.string.text_da_tat_bao_thuc_lich)
                                 Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                 CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
                             }
@@ -426,16 +434,16 @@ fun AlarmScreen(
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically) {
-                    Text("Nhắc deadline", style = MaterialTheme.typography.labelMedium,
+                    Text(stringResource(R.string.text_nhac_deadline), style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                    TextButton(onClick = onOpenDeadline) { Text("Mở Deadline") }
+                    TextButton(onClick = onOpenDeadline) { Text(stringResource(R.string.text_mo_deadline)) }
                 }
             }
             if (deadlineReminders.isEmpty()) {
                 item {
                     Surface(shape = MaterialTheme.shapes.medium,
                         color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                        Text("Chưa có nhắc deadline đang bật.", style = MaterialTheme.typography.bodySmall,
+                        Text(stringResource(R.string.text_chua_co_nhac_deadline_dang_bat), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.fillMaxWidth().padding(TraySpace.lg))
                     }
@@ -450,11 +458,16 @@ fun AlarmScreen(
                         Column(Modifier.padding(TraySpace.lg), verticalArrangement = Arrangement.spacedBy(TraySpace.xs)) {
                             Text(config.taskKey, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             val typeLabel = config.activeReminders().joinToString(" + ") {
-                                if (it.type == ReminderType.ALARM) "Báo thức" else "Thông báo"
+                                context.getString(if (it.type == ReminderType.ALARM) R.string.text_bao_thuc else R.string.text_thong_bao)
                             }
-                            val intervalLabel = if (config.reminderIntervalMinutes > 0) " · mỗi ${config.reminderIntervalMinutes} phút" else ""
+                            val intervalLabel = if (config.reminderIntervalMinutes > 0)
+                                stringResource(R.string.alarm_interval_every, config.reminderIntervalMinutes) else ""
                             val sourceActive = deadlineEligibility[config.taskKey] == true
-                            Text("$typeLabel · ${config.executionDate} ${String.format(Locale.US, "%02d:%02d", config.executionHour, config.executionMinute)}$intervalLabel${if (sourceActive) "" else " · không hoạt động"}",
+                            Text(stringResource(R.string.alarm_repeat_summary,
+                                typeLabel,
+                                "${config.executionDate} ${String.format(Locale.US, "%02d:%02d", config.executionHour, config.executionMinute)}$intervalLabel",
+                                if (sourceActive) "" else stringResource(R.string.alarm_inactive_suffix),
+                                ""),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -472,14 +485,14 @@ fun AlarmScreen(
             onSave = { updated ->
                 val updatedList = standaloneAlarms.map { if (it.id == updated.id) updated else it }
                 if (updateStandaloneAlarmsList(updatedList)) {
-                    Toast.makeText(context, "Đã cập nhật báo thức", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.text_da_cap_nhat_bao_thuc), Toast.LENGTH_SHORT).show()
                     editingStandaloneAlarm = null
                 }
             },
             onDelete = {
                 val updatedList = standaloneAlarms.filter { it.id != al.id }
                 if (updateStandaloneAlarmsList(updatedList)) {
-                    Toast.makeText(context, "Đã xóa báo thức", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.text_da_xoa_bao_thuc), Toast.LENGTH_SHORT).show()
                     editingStandaloneAlarm = null
                 }
             }
@@ -494,7 +507,7 @@ fun AlarmScreen(
             onSave = { newAlarm ->
                 val updatedList = standaloneAlarms + newAlarm
                 if (updateStandaloneAlarmsList(updatedList)) {
-                    Toast.makeText(context, "Đã tạo báo thức mới", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.text_da_tao_bao_thuc_moi), Toast.LENGTH_SHORT).show()
                     showNewStandaloneAlarmDialog = false
                 }
             },
@@ -511,13 +524,13 @@ fun AlarmScreen(
             onSave = { updated ->
                 viewModel.updateEvent(updated)
                 CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
-                Toast.makeText(context, "Đã cập nhật công việc", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.text_da_cap_nhat_cong_viec), Toast.LENGTH_SHORT).show()
                 editingCalendarEvent = null
             },
             onDelete = {
                 viewModel.deleteEvent(ev.id)
                 CalendarAlarmScheduler.scheduleUpcomingAlarms(context, storageManager)
-                Toast.makeText(context, "Đã xóa công việc", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.text_da_xoa_cong_viec), Toast.LENGTH_SHORT).show()
                 editingCalendarEvent = null
             }
         )
@@ -536,9 +549,10 @@ private fun AlarmSummaryCard(
     modifier: Modifier = Modifier
 ) {
     Column(modifier.fillMaxWidth().padding(vertical = TraySpace.sm), verticalArrangement = Arrangement.spacedBy(TraySpace.xs)) {
-        Text(if (activeAlarmCount == 0) "Sẵn sàng cho ngày mới" else "$activeAlarmCount báo thức đang bật",
+        Text(if (activeAlarmCount == 0) stringResource(R.string.text_san_sang_cho_ngay_moi)
+            else stringResource(R.string.alarm_active_count, activeAlarmCount),
             style = MaterialTheme.typography.titleMedium)
-        Text("$standaloneCount cố định · $calendarCount từ lịch · $deadlineCount deadline", style = MaterialTheme.typography.bodyMedium,
+        Text(stringResource(R.string.alarm_category_counts, standaloneCount, calendarCount, deadlineCount), style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -573,7 +587,7 @@ private fun AlarmPermissionCard(
                 )
                 Spacer(modifier = Modifier.width(TraySpace.sm))
                 Text(
-                    text = "Cần hoàn tất quyền báo thức",
+                    text = stringResource(R.string.text_can_hoan_tat_quyen_bao_thuc),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onTertiaryContainer
@@ -581,7 +595,7 @@ private fun AlarmPermissionCard(
             }
             Spacer(modifier = Modifier.height(5.dp))
             Text(
-                text = "Bật các quyền dưới đây để chuông vẫn kêu khi màn hình tắt hoặc ứng dụng đang đóng.",
+                text = stringResource(R.string.text_bat_cac_quyen_duoi_day_de_chuong_van_keu_k),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.82f)
             )
@@ -591,14 +605,14 @@ private fun AlarmPermissionCard(
                     OutlinedButton(onClick = onOpenExactAlarmSettings) {
                         Icon(Icons.Rounded.Alarm, contentDescription = null, modifier = Modifier.size(TraySpace.lg))
                         Spacer(modifier = Modifier.width(5.dp))
-                        Text("Cho phép báo đúng giờ")
+                        Text(stringResource(R.string.text_cho_phep_bao_dung_gio))
                     }
                 }
                 if (!notificationsEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     OutlinedButton(onClick = onRequestNotifications) {
                         Icon(Icons.Rounded.Notifications, contentDescription = null, modifier = Modifier.size(TraySpace.lg))
                         Spacer(modifier = Modifier.width(5.dp))
-                        Text("Bật thông báo")
+                        Text(stringResource(R.string.text_bat_thong_bao))
                     }
                 }
             }
@@ -612,16 +626,17 @@ private fun StandaloneAlarmItemCard(
     onToggleAlarm: (Boolean) -> Unit,
     onClick: () -> Unit
 ) {
+    val context = LocalContext.current
     val timeFormatted = String.format(Locale.getDefault(), "%02d:%02d", alarm.hour, alarm.minute)
 
     // Chuỗi hiển thị các ngày lặp lại
     val repeatDisplay = remember(alarm.repeatDays) {
         if (alarm.repeatDays.isEmpty()) {
-            "Một lần"
+            context.getString(R.string.text_mot_lan)
         } else if (alarm.repeatDays.size == 7) {
-            "Mỗi ngày"
+            context.getString(R.string.text_moi_ngay)
         } else if (alarm.repeatDays.containsAll(listOf(1, 2, 3, 4, 5)) && alarm.repeatDays.size == 5) {
-            "Thứ Hai - Thứ Sáu"
+            context.getString(R.string.text_thu_hai_thu_sau)
         } else {
             val dayNames = mapOf(
                 1 to "T2", 2 to "T3", 3 to "T4", 4 to "T5", 5 to "T6", 6 to "T7", 0 to "CN"
@@ -680,17 +695,17 @@ private fun StandaloneAlarmItemCard(
                         )
                     }
 
-                    val typeLabel = if (alarm.reminderType == ReminderType.NOTIFICATION) "Thông báo" else "Báo thức"
-                    val leadLabel = if (alarm.leadMinutes > 0) " · Trước ${alarm.leadMinutes}p" else ""
+                    val typeLabel = if (alarm.reminderType == ReminderType.NOTIFICATION) stringResource(R.string.text_thong_bao) else stringResource(R.string.text_bao_thuc)
+                    val leadLabel = if (alarm.leadMinutes > 0) stringResource(R.string.alarm_lead_label, alarm.leadMinutes) else ""
                     val freqLabel = when {
                         alarm.untilDue && alarm.leadMinutes > 0 && alarm.reminderIntervalMinutes > 0 ->
-                            " · Đến giờ (mỗi ${alarm.reminderIntervalMinutes}p)"
+                            stringResource(R.string.alarm_due_repeat_label, alarm.reminderIntervalMinutes)
                         alarm.reminderIntervalMinutes > 0 && alarm.reminderCount > 1 ->
-                            " · ${alarm.reminderCount} lần / ${alarm.reminderIntervalMinutes}p"
+                            stringResource(R.string.alarm_repeat_count_label, alarm.reminderCount, alarm.reminderIntervalMinutes)
                         else -> ""
                     }
                     Text(
-                        text = "$repeatDisplay · $typeLabel$leadLabel$freqLabel",
+                        text = stringResource(R.string.alarm_repeat_summary, repeatDisplay, typeLabel, leadLabel, freqLabel),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -700,7 +715,7 @@ private fun StandaloneAlarmItemCard(
             Spacer(modifier = Modifier.width(TraySpace.sm))
 
             Switch(
-                modifier = Modifier.semantics { contentDescription = "Báo thức $timeFormatted" },
+                modifier = Modifier.semantics { contentDescription = context.getString(R.string.alarm_time_content_description, timeFormatted) },
                 checked = alarm.isEnabled,
                 onCheckedChange = onToggleAlarm,
                 colors = SwitchDefaults.colors(
@@ -721,6 +736,7 @@ private fun CalendarAlarmItemCard(
     onToggleAlarm: (Boolean) -> Unit,
     onClick: () -> Unit
 ) {
+    val context = LocalContext.current
     val evColor = try {
         Color(android.graphics.Color.parseColor(event.color))
     } catch (e: Exception) {
@@ -738,7 +754,7 @@ private fun CalendarAlarmItemCard(
             } catch (e: Exception) {
                 ymd
             }
-        } else "Chưa rõ"
+        } else context.getString(R.string.text_chua_ro)
     }
 
     val timeDisplay = remember(event.start, event.end) {
@@ -748,12 +764,12 @@ private fun CalendarAlarmItemCard(
     }
 
     val leadText = when (event.alarmLeadMinutes) {
-        0 -> "Đúng giờ"
-        5 -> "Trước 5 phút"
-        15 -> "Trước 15 phút"
-        30 -> "Trước 30 phút"
-        60 -> "Trước 1 giờ"
-        else -> "Trước ${event.alarmLeadMinutes} phút"
+        0 -> stringResource(R.string.text_dung_gio)
+        5 -> stringResource(R.string.text_truoc_5_phut)
+        15 -> stringResource(R.string.text_truoc_15_phut)
+        30 -> stringResource(R.string.text_truoc_30_phut)
+        60 -> stringResource(R.string.text_truoc_1_gio)
+        else -> stringResource(R.string.alarm_lead_minutes, event.alarmLeadMinutes)
     }
 
     Surface(
@@ -790,7 +806,7 @@ private fun CalendarAlarmItemCard(
                         color = MaterialTheme.colorScheme.primaryContainer
                     ) {
                         Text(
-                            text = "Lịch",
+                            text = stringResource(R.string.text_lich),
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -819,7 +835,7 @@ private fun CalendarAlarmItemCard(
                     )
                     Spacer(modifier = Modifier.width(TraySpace.xs))
                     Text(
-                        text = "$timeDisplay  •  $dateDisplay",
+                        text = stringResource(R.string.alarm_event_time_date, timeDisplay, dateDisplay),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -830,14 +846,14 @@ private fun CalendarAlarmItemCard(
                 // Thời gian nhắc trước
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val typeLabel = event.activeReminders().joinToString(" + ") {
-                        if (it.type == ReminderType.NOTIFICATION) "Thông báo" else "Báo thức"
+                        context.getString(if (it.type == ReminderType.NOTIFICATION) R.string.text_thong_bao else R.string.text_bao_thuc)
                     }
                     Surface(
                         shape = RoundedCornerShape(6.dp),
                         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
                     ) {
                         Text(
-                            text = "$typeLabel · $leadText",
+                            text = stringResource(R.string.alarm_type_and_lead, typeLabel, leadText),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.secondary,
                             fontWeight = FontWeight.SemiBold,
@@ -852,7 +868,7 @@ private fun CalendarAlarmItemCard(
                             color = MaterialTheme.colorScheme.surfaceVariant
                         ) {
                             Text(
-                                text = "Lặp tuần",
+                                text = stringResource(R.string.text_lap_tuan),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -865,7 +881,7 @@ private fun CalendarAlarmItemCard(
             Spacer(modifier = Modifier.width(TraySpace.sm))
 
             Switch(
-                modifier = Modifier.semantics { contentDescription = "Báo thức ${event.title}" },
+                modifier = Modifier.semantics { contentDescription = context.getString(R.string.event_content_description, event.title) },
                 checked = event.alarmEnabled,
                 onCheckedChange = onToggleAlarm,
                 colors = SwitchDefaults.colors(
@@ -919,13 +935,13 @@ private fun StandaloneAlarmDialog(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = if (existingAlarm == null) "Thêm báo thức mới" else "Chỉnh sửa báo thức",
+                text = if (existingAlarm == null) stringResource(R.string.text_them_bao_thuc_moi) else stringResource(R.string.text_chinh_sua_bao_thuc),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f)
             )
             IconButton(onClick = onDismiss, modifier = Modifier.size(TraySize.touch)) {
-                Icon(Icons.Rounded.Close, contentDescription = "Đóng", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.text_dong), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
@@ -959,7 +975,7 @@ private fun StandaloneAlarmDialog(
                 )
                 Spacer(modifier = Modifier.height(TraySpace.xs))
                 Text(
-                    text = "Chạm để đổi giờ",
+                    text = stringResource(R.string.text_cham_de_doi_gio),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -972,8 +988,8 @@ private fun StandaloneAlarmDialog(
         OutlinedTextField(
             value = title,
             onValueChange = { title = it },
-            label = { Text("Tên báo thức") },
-            placeholder = { Text("Ví dụ: Dậy tập thể dục, Uống thuốc...") },
+            label = { Text(stringResource(R.string.text_ten_bao_thuc)) },
+            placeholder = { Text(stringResource(R.string.text_vi_du_day_tap_the_duc_uong_thuoc)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             shape = MaterialTheme.shapes.small
@@ -985,8 +1001,8 @@ private fun StandaloneAlarmDialog(
         OutlinedTextField(
             value = note,
             onValueChange = { note = it },
-            label = { Text("Ghi chú (tùy chọn)") },
-            placeholder = { Text("Nội dung chi tiết hiển thị khi nhắc...") },
+            label = { Text(stringResource(R.string.text_ghi_chu_tuy_chon)) },
+            placeholder = { Text(stringResource(R.string.text_noi_dung_chi_tiet_hien_thi_khi_nhac)) },
             modifier = Modifier.fillMaxWidth(),
             minLines = 2,
             maxLines = 4,
@@ -997,7 +1013,7 @@ private fun StandaloneAlarmDialog(
 
         // Repeat Days Chips
         Text(
-            text = "Lặp lại các ngày:",
+            text = stringResource(R.string.text_lap_lai_cac_ngay),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface
@@ -1054,12 +1070,12 @@ private fun StandaloneAlarmDialog(
         ) {
             if (onDelete != null) {
                 IconButton(onClick = onDelete) {
-                    Icon(Icons.Rounded.Delete, contentDescription = "Xóa", tint = MaterialTheme.colorScheme.error)
+                    Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.text_xoa), tint = MaterialTheme.colorScheme.error)
                 }
             }
 
             TextButton(onClick = onDismiss) {
-                Text("Hủy")
+                Text(stringResource(R.string.text_huy))
             }
 
             Spacer(modifier = Modifier.width(TraySpace.sm))
@@ -1085,7 +1101,7 @@ private fun StandaloneAlarmDialog(
                 },
                 shape = MaterialTheme.shapes.small
             ) {
-                Text("Lưu báo thức", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.text_luu_bao_thuc), fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -1101,17 +1117,16 @@ private fun CalendarAlarmDetailDialog(
     onSave: (CalendarEvent) -> Unit,
     onDelete: () -> Unit
 ) {
-    var alarmEnabled by remember { mutableStateOf(event.alarmEnabled) }
-    var alarmLeadMinutes by remember { mutableIntStateOf(event.alarmLeadMinutes) }
-    var reminderType by remember { mutableStateOf(event.reminderType) }
-    var reminders by remember { mutableStateOf(event.activeReminders()) }
+    var reminderMode by remember { mutableStateOf(event.resolvedReminderMode()) }
+    var alarmLeadMinutes by remember { mutableIntStateOf(event.alarmLeadMinutes.coerceIn(0, 60)) }
+    var notificationCount by remember { mutableIntStateOf(event.notificationCount.coerceIn(1, 20)) }
 
     val alarmLeadOptions = listOf(
-        Pair(0, "Đúng giờ"),
-        Pair(5, "Trước 5p"),
-        Pair(15, "Trước 15p"),
-        Pair(30, "Trước 30p"),
-        Pair(60, "Trước 1h")
+        Pair(0, stringResource(R.string.text_dung_gio)),
+        Pair(5, stringResource(R.string.text_truoc_5p)),
+        Pair(15, stringResource(R.string.text_truoc_15p)),
+        Pair(30, stringResource(R.string.text_truoc_30p)),
+        Pair(60, stringResource(R.string.text_truoc_1h))
     )
 
     TrayDialog(onDismiss = onDismiss) {
@@ -1121,13 +1136,13 @@ private fun CalendarAlarmDetailDialog(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Báo thức Lịch công việc",
+                text = stringResource(R.string.text_bao_thuc_lich_cong_viec),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f)
             )
             IconButton(onClick = onDismiss, modifier = Modifier.size(TraySize.touch)) {
-                Icon(Icons.Rounded.Close, contentDescription = "Đóng", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.text_dong), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
@@ -1151,7 +1166,14 @@ private fun CalendarAlarmDetailDialog(
 
         Spacer(modifier = Modifier.height(TraySpace.lg))
 
-        MultiReminderEditor(reminders, { reminders = it })
+        TaskReminderSection(
+            mode = reminderMode,
+            onModeChange = { reminderMode = it },
+            alarmLeadMinutes = alarmLeadMinutes,
+            onAlarmLeadMinutesChange = { alarmLeadMinutes = it.coerceIn(0, 60) },
+            notificationCount = notificationCount,
+            onNotificationCountChange = { notificationCount = it.coerceIn(1, 20) }
+        )
 
         Spacer(modifier = Modifier.height(TraySpace.xl))
 
@@ -1161,28 +1183,38 @@ private fun CalendarAlarmDetailDialog(
             verticalArrangement = Arrangement.spacedBy(TraySpace.sm)
         ) {
             IconButton(onClick = onDelete) {
-                Icon(Icons.Rounded.Delete, contentDescription = "Xóa công việc", tint = MaterialTheme.colorScheme.error)
+                Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.text_xoa_cong_viec), tint = MaterialTheme.colorScheme.error)
             }
 
             TextButton(onClick = onDismiss) {
-                Text("Đóng")
+                Text(stringResource(R.string.text_dong))
             }
 
             Spacer(modifier = Modifier.width(TraySpace.sm))
 
             Button(
                 onClick = {
+                    val isAlarm = reminderMode == "ALARM"
+                    val isNotif = reminderMode == "NOTIFICATION"
+                    val clampedLead = alarmLeadMinutes.coerceIn(0, 60)
+                    val clampedCount = notificationCount.coerceIn(1, 20)
                     val updated = event.copy(
-                        alarmEnabled = reminders.isNotEmpty(),
-                        alarmLeadMinutes = alarmLeadMinutes,
-                        reminderType = reminderType,
-                        reminders = reminders
+                        alarmEnabled = isAlarm,
+                        alarmLeadMinutes = if (isAlarm) clampedLead else 0,
+                        reminderType = if (isNotif) ReminderType.NOTIFICATION else ReminderType.ALARM,
+                        reminders = when (reminderMode) {
+                            "ALARM" -> listOf(ReminderRule(ReminderType.ALARM, clampedLead))
+                            "NOTIFICATION" -> listOf(ReminderRule(ReminderType.NOTIFICATION, 0))
+                            else -> emptyList()
+                        },
+                        notificationEnabled = isNotif,
+                        notificationCount = if (isNotif) clampedCount else 1
                     )
                     onSave(updated)
                 },
                 shape = MaterialTheme.shapes.small
             ) {
-                Text("Lưu", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.text_luu), fontWeight = FontWeight.Bold)
             }
         }
     }

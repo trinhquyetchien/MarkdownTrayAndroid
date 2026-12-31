@@ -35,6 +35,6 @@
         android:ellipsize="end"
         android:fontFamily="@font/be_vietnam_pro_regular"
         android:maxLines="1"
-        android:textColor="#BF5649"
+        android:textColor="@color/tray_primary"
         android:textSize="12sp" />
 </LinearLayout>

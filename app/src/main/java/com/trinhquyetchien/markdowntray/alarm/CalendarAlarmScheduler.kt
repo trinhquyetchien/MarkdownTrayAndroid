@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.RingtoneManager
+import com.trinhquyetchien.markdowntray.R
 import android.os.Build
 import com.trinhquyetchien.markdowntray.data.DeadlineReminderConfig
 import com.trinhquyetchien.markdowntray.data.CalendarEvent
@@ -28,8 +29,6 @@ import org.json.JSONArray
 object CalendarAlarmScheduler {
     const val CHANNEL_ID = "full_alarm_channel"
     const val NOTIFICATION_CHANNEL_ID = "deadline_notification_channel"
-    private const val CHANNEL_NAME = "Chuông Báo thức"
-    private const val NOTIFICATION_CHANNEL_NAME = "Nhắc nhở công việc"
     private const val LOOKAHEAD_DAYS = 366
     private const val ALARM_PREFS = "markdowntray_scheduled_alarms"
     private const val REQUEST_CODES_KEY = "request_codes"
@@ -62,10 +61,10 @@ object CalendarAlarmScheduler {
 
             val alarmChannel = NotificationChannel(
                 CHANNEL_ID,
-                CHANNEL_NAME,
+                context.getString(R.string.alarm_channel_name),
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Kênh phát chuông báo thức toàn màn hình và nhắc nhở công việc"
+                description = context.getString(R.string.alarm_channel_description)
                 enableVibration(true)
                 vibrationPattern = longArrayOf(0, 1000, 500, 1000, 500, 1000)
                 setSound(alarmSoundUri, audioAttributes)
@@ -80,10 +79,10 @@ object CalendarAlarmScheduler {
                 .build()
             val notifChannel = NotificationChannel(
                 NOTIFICATION_CHANNEL_ID,
-                NOTIFICATION_CHANNEL_NAME,
+                context.getString(R.string.notification_channel_name),
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Thông báo nhắc nhở deadline và báo thức"
+                description = context.getString(R.string.notification_channel_description)
                 enableVibration(true)
                 setSound(notifSoundUri, notifAudioAttributes)
             }
@@ -145,22 +144,43 @@ object CalendarAlarmScheduler {
                 if (evStart.length < 16) continue
 
                 val calendarEvent = CalendarEvent.fromJsonObject(ev)
-                if (!calendarEvent.alarmEnabled) continue
-                val title = ev.optString("title", "Lịch biểu")
+                val mode = calendarEvent.resolvedReminderMode()
+                if (mode == "NONE") continue
+                val title = ev.optString("title", context.getString(R.string.calendar_default_title))
                 val note = ev.optString("note", "")
-                for (rule in calendarEvent.activeReminders()) {
-                    val sourceKey = "calendar:${calendarEvent.id}|${rule.type.name}:${rule.leadMinutes}"
+                if (mode == "ALARM") {
+                    val lead = calendarEvent.activeReminders().firstOrNull()?.leadMinutes?.coerceIn(0, 60)
+                        ?: calendarEvent.alarmLeadMinutes.coerceIn(0, 60)
+                    val sourceKey = "calendar:${calendarEvent.id}|ALARM:$lead"
                     val snoozedMs = snoozeUntil(context, sourceKey).takeIf { it > now.timeInMillis }
-                    val targetMs = snoozedMs ?: findNextCalendarAlarm(ev, now, rule.leadMinutes)?.timeInMillis ?: continue
-                    val leadText = if (rule.leadMinutes > 0) " (Trước ${rule.leadMinutes} phút)" else ""
+                    val targetMs = snoozedMs ?: findNextCalendarAlarm(ev, now, lead)?.timeInMillis ?: continue
+                    val leadText = if (lead > 0)
+                        context.getString(R.string.calendar_lead_suffix, lead) else ""
                     setAlarm(
                         context, alarmManager, targetMs, requestCodeForCalendar(sourceKey),
-                        "[Lịch] $title$leadText", note,
+                        context.getString(R.string.alarm_calendar_prefix, title, leadText), note,
                         sourceKey = sourceKey,
                         sourceRepeating = calendarEvent.repeatDays.isNotEmpty(),
-                        reminderType = rule.type,
+                        reminderType = ReminderType.ALARM,
                         isSnooze = snoozedMs != null
                     )
+                } else {
+                    val count = calendarEvent.notificationCount.coerceIn(1, 20)
+                    val sourceKey = "calendar:${calendarEvent.id}|NOTIFICATION:0"
+                    val targetMs = findNextCalendarAlarm(ev, now, 0)?.timeInMillis ?: continue
+                    for (occ in 0 until count) {
+                        val occKey = if (occ == 0) sourceKey else "$sourceKey#$occ"
+                        val occMs = targetMs + occ * 10_000L
+                        if (occMs <= now.timeInMillis) continue
+                        setAlarm(
+                            context, alarmManager, occMs, requestCodeForCalendar(occKey),
+                            context.getString(R.string.alarm_calendar_prefix, title, ""), note,
+                            sourceKey = sourceKey,
+                            sourceRepeating = calendarEvent.repeatDays.isNotEmpty(),
+                            reminderType = ReminderType.NOTIFICATION,
+                            isSnooze = false
+                        )
+                    }
                 }
             }
         } catch (e: Exception) {
@@ -270,10 +290,11 @@ object CalendarAlarmScheduler {
                 )
             } ?: continue
 
-            val title = if (alarm.title.isNotBlank()) alarm.title else "Báo thức"
+            val title = if (alarm.title.isNotBlank()) alarm.title else context.getString(R.string.alarm_default_title)
             val requestCode = requestCodeForStandalone(alarm.id)
             val timeStr = String.format(Locale.getDefault(), "%02d:%02d", alarm.hour, alarm.minute)
-            val leadStr = if (alarm.leadMinutes > 0) " (Nhắc trước ${alarm.leadMinutes}p)" else ""
+            val leadStr = if (alarm.leadMinutes > 0)
+                context.getString(R.string.alarm_lead_suffix, alarm.leadMinutes) else ""
             val note = if (alarm.note.isNotBlank()) "$timeStr$leadStr · ${alarm.note}" else "$timeStr$leadStr"
 
             setAlarm(
@@ -350,7 +371,9 @@ object CalendarAlarmScheduler {
                         interval, cfg.reminderCount, cfg.untilDue && interval > 0) ?: continue
                 setAlarm(
                     context, alarmManager, plan.firstTriggerMs,
-                    requestCodeForDeadline(ruleKey), "[Deadline] ${cfg.taskKey}", "Hạn: $timeLabel",
+                    requestCodeForDeadline(ruleKey),
+                    context.getString(R.string.alarm_deadline_prefix, cfg.taskKey),
+                    context.getString(R.string.alarm_deadline_time_note, timeLabel),
                     sourceKey = ruleKey,
                     isSnooze = snoozedMs != null,
                     reminderType = rule.type,
@@ -367,7 +390,7 @@ object CalendarAlarmScheduler {
         val dir = File(storageManager.dailyNotesDir)
         for (config in storageManager.loadDailyTaskReminders()) {
             val event = DailyTaskCalendarRepository.load(dir, config.date)
-                .firstOrNull { it.start.startsWith(config.date) && it.title == config.title && it.color != "#64748b" }
+                .firstOrNull { it.start.startsWith(config.date) && it.title == config.title && !it.completed }
                 ?: continue
             val due = runCatching {
                 SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).parse(event.start)?.time
@@ -391,7 +414,7 @@ object CalendarAlarmScheduler {
             sourceKey.startsWith("calendar:") -> {
                 val events = CalendarRepository.loadEventsOrNull(storageManager.getCalendarFile())
                 val id = sourceKey.removePrefix("calendar:").substringBefore('|')
-                events?.any { it.id == id && it.alarmEnabled } == true
+                events?.any { it.id == id && it.resolvedReminderMode() != "NONE" } == true
             }
             sourceKey.startsWith("standalone:") -> {
                 storageManager.loadStandaloneAlarms().any {
@@ -414,7 +437,7 @@ object CalendarAlarmScheduler {
                 val title = key.drop(11)
                 storageManager.loadDailyTaskReminders().any { it.date == date && it.title == title && it.rules.isNotEmpty() } &&
                     DailyTaskCalendarRepository.load(File(storageManager.dailyNotesDir), date)
-                        .any { it.start.startsWith(date) && it.title == title && it.color != "#64748b" }
+                        .any { it.start.startsWith(date) && it.title == title && !it.completed }
             }
             else -> false
         }

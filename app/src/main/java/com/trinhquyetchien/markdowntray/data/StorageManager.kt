@@ -10,6 +10,7 @@ import android.os.FileObserver
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import com.trinhquyetchien.markdowntray.R
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -88,6 +89,7 @@ class StorageManager(private val context: Context) {
         private const val KEY_NOTES_ROOT_DIR = "key_notes_root_dir"
         private const val KEY_CUSTOM_MENUS_JSON = "key_custom_menus_json"
         private const val KEY_THEME_MODE = "key_theme_mode"
+        private const val KEY_DEFAULT_EVENT_COLOR = "key_default_event_color"
 
         val DEFAULT_STORAGE_ROOT: String = Environment.getExternalStorageDirectory().absolutePath
         val DEFAULT_NOTES_ROOT_DIR: String = "$DEFAULT_STORAGE_ROOT/Documents"
@@ -101,6 +103,10 @@ class StorageManager(private val context: Context) {
     var dailyNotesDir: String
         get() = prefs.getString(KEY_DAILY_DIR, DEFAULT_DAILY_DIR) ?: DEFAULT_DAILY_DIR
         set(value) = prefs.edit().putString(KEY_DAILY_DIR, value).apply()
+
+    var defaultEventColor: String
+        get() = prefs.getString(KEY_DEFAULT_EVENT_COLOR, "#CAD77E") ?: "#CAD77E"
+        set(value) = prefs.edit().putString(KEY_DEFAULT_EVENT_COLOR, value).apply()
 
     var notesRootDir: String
         get() {
@@ -329,6 +335,8 @@ class StorageManager(private val context: Context) {
         return dir
     }
 
+    fun newNoteTemplate(name: String): String = context.getString(R.string.new_note_template, name)
+
     fun readText(file: File): String {
         return try {
             if (file.exists()) file.readText(Charsets.UTF_8) else ""
@@ -353,7 +361,7 @@ class StorageManager(private val context: Context) {
         val file = getTodayFile()
         if (!file.exists() || file.length() == 0L) {
             val dateStr = getTodayDateString()
-            val initial = "# $dateStr\n\n- [ ] Ghi chú công việc hôm nay\n"
+            val initial = context.getString(R.string.today_file_template, dateStr)
             writeText(file, initial)
         }
         return file
@@ -362,7 +370,7 @@ class StorageManager(private val context: Context) {
     fun ensureDeadlineFileExists(): File {
         val file = getDeadlineFile()
         if (!file.exists() || file.length() == 0L) {
-            val initial = "# Deadlines\n\n- [ ] Nhiệm vụ quan trọng\n"
+            val initial = context.getString(R.string.deadline_file_template)
             writeText(file, initial)
         }
         return file
@@ -492,9 +500,9 @@ class StorageManager(private val context: Context) {
                 exists = false,
                 lastModified = 0L,
                 sizeBytes = 0L,
-                statusText = "Chưa có file (chờ Syncthing)",
+                statusText = context.getString(R.string.sync_missing_file),
                 isSynced = false,
-                relativeTime = "Chưa tạo"
+                relativeTime = context.getString(R.string.sync_not_created)
             )
         }
 
@@ -503,10 +511,10 @@ class StorageManager(private val context: Context) {
         val diffMs = now - lastMod
 
         val relative = when {
-            diffMs < 30_000L -> "Vừa xong"
-            diffMs < 60_000L -> "Khoảng 1 phút trước"
-            diffMs < 3600_000L -> "${diffMs / 60_000L} phút trước"
-            diffMs < 86400_000L -> "${diffMs / 3600_000L} giờ trước"
+            diffMs < 30_000L -> context.getString(R.string.sync_just_now)
+            diffMs < 60_000L -> context.getString(R.string.sync_about_one_minute)
+            diffMs < 3600_000L -> context.getString(R.string.sync_minutes_ago, diffMs / 60_000L)
+            diffMs < 86400_000L -> context.getString(R.string.sync_hours_ago, diffMs / 3600_000L)
             else -> SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(Date(lastMod))
         }
 
@@ -517,7 +525,7 @@ class StorageManager(private val context: Context) {
             exists = true,
             lastModified = lastMod,
             sizeBytes = file.length(),
-            statusText = "Đã đồng bộ ($relative lúc $timeStr • $sizeStr)",
+            statusText = context.getString(R.string.sync_status, relative, timeStr, sizeStr),
             isSynced = true,
             relativeTime = relative
         )

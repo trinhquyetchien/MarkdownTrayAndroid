@@ -1,5 +1,8 @@
 package com.trinhquyetchien.markdowntray.screens
 
+import com.trinhquyetchien.markdowntray.R
+
+import androidx.compose.ui.res.stringResource
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -121,7 +124,7 @@ fun SettingsScreen(
             if (path != null) {
                 notesRootDir = path
                 viewModel.setNotesRootDir(path)
-                Toast.makeText(context, "Đã chọn thư mục Note", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.text_da_chon_thu_muc_note), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -134,7 +137,7 @@ fun SettingsScreen(
             if (path != null) {
                 dailyDir = path
                 viewModel.setDailyDir(path)
-                Toast.makeText(context, "Đã chọn thư mục Daily", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.text_da_chon_thu_muc_daily), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -148,7 +151,7 @@ fun SettingsScreen(
             if (path != null) {
                 deadlineFile = path
                 viewModel.setDeadlineFile(path)
-                Toast.makeText(context, "Đã chọn tệp Deadline", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.text_da_chon_tep_deadline), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -161,7 +164,7 @@ fun SettingsScreen(
             if (path != null) {
                 calendarFile = path
                 viewModel.setCalendarFile(path)
-                Toast.makeText(context, "Đã chọn tệp Calendar", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.text_da_chon_tep_calendar), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -173,7 +176,7 @@ fun SettingsScreen(
         TrayTopBar(
             title = {
                 Text(
-                    text = "Cài đặt",
+                    text = stringResource(R.string.text_cai_dat),
                     style = MaterialTheme.typography.headlineMedium
                 )
             },
@@ -202,16 +205,16 @@ fun SettingsScreen(
                     Icon(Icons.Rounded.Sync, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(modifier = Modifier.width(TraySpace.md))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Đồng bộ dữ liệu", style = MaterialTheme.typography.titleMedium)
-                        Text("Đọc lại các tệp trên thiết bị và cập nhật lịch, báo thức, widget.",
+                        Text(stringResource(R.string.text_dong_bo_du_lieu), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.text_doc_lai_cac_tep_tren_thiet_bi_va_cap_nhat),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Button(onClick = {
                         viewModel.refreshPermission()
                         onSync()
-                        Toast.makeText(context, "Đã làm mới dữ liệu trên thiết bị", Toast.LENGTH_SHORT).show()
-                    }) { Text("Đồng bộ") }
+                        Toast.makeText(context, context.getString(R.string.text_da_lam_moi_du_lieu_tren_thiet_bi), Toast.LENGTH_SHORT).show()
+                    }) { Text(stringResource(R.string.text_dong_bo)) }
                 }
             }
 
@@ -221,11 +224,11 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(Modifier.padding(TraySpace.lg)) {
-                    Text("Giao diện", style = MaterialTheme.typography.titleMedium)
-                    Text("Chọn chế độ sáng, tối hoặc theo thiết bị", style = MaterialTheme.typography.bodySmall,
+                    Text(stringResource(R.string.text_giao_dien), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.text_chon_che_do_sang_toi_hoac_theo_thiet_bi), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(TraySpace.sm)) {
-                        listOf(ThemeMode.SYSTEM to "Hệ thống", ThemeMode.LIGHT to "Sáng", ThemeMode.DARK to "Tối")
+                        listOf(ThemeMode.SYSTEM to stringResource(R.string.text_he_thong), ThemeMode.LIGHT to stringResource(R.string.text_sang), ThemeMode.DARK to stringResource(R.string.text_toi))
                             .forEach { (mode, label) ->
                                 FilterChip(
                                     selected = themeMode == mode,
@@ -270,19 +273,19 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Thư viện ghi chú",
+                            text = stringResource(R.string.text_thu_vien_ghi_chu),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = "Mở, tìm kiếm và sắp xếp ghi chú",
+                            text = stringResource(R.string.text_mo_tim_kiem_va_sap_xep_ghi_chu),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                        contentDescription = "Mở",
+                        contentDescription = stringResource(R.string.text_mo),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -306,9 +309,9 @@ fun SettingsScreen(
                             modifier = Modifier.padding(end = TraySpace.md)
                         )
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Bật báo thức toàn màn hình", style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.text_bat_bao_thuc_toan_man_hinh), style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "Cho phép màn hình báo thức hiện khi đến giờ, kể cả lúc khóa máy.",
+                                stringResource(R.string.text_cho_phep_man_hinh_bao_thuc_hien_khi_den_gi),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -323,10 +326,10 @@ fun SettingsScreen(
                                             Uri.parse("package:${context.packageName}"))
                                     )
                                 } catch (_: Exception) {
-                                    Toast.makeText(context, "Không mở được cài đặt quyền", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.text_khong_mo_duoc_cai_dat_quyen), Toast.LENGTH_SHORT).show()
                                 }
                             }
-                        ) { Text("Cấp quyền") }
+                        ) { Text(stringResource(R.string.text_cap_quyen)) }
                     }
                 }
             }
@@ -350,15 +353,15 @@ fun SettingsScreen(
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (uiState.hasStoragePermission) "Đã cấp quyền bộ nhớ" else "Chưa cấp quyền bộ nhớ",
+                            text = if (uiState.hasStoragePermission) stringResource(R.string.text_da_cap_quyen_bo_nho) else stringResource(R.string.text_chua_cap_quyen_bo_nho),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = if (uiState.hasStoragePermission)
-                                "Markdown Tray có toàn quyền đọc/ghi dữ liệu Syncthing."
+                                stringResource(R.string.text_markdown_tray_co_toan_quyen_doc_ghi_du_lie)
                             else
-                                "Cần quyền All Files Access để đồng bộ file ngoài ứng dụng.",
+                                stringResource(R.string.text_can_quyen_all_files_access_de_dong_bo_file),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -372,11 +375,11 @@ fun SettingsScreen(
                                 try {
                                     context.startActivity(storageManager.getRequestStoragePermissionIntent())
                                 } catch (e: Exception) {
-                                    Toast.makeText(context, "Không mở được cài đặt quyền", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.text_khong_mo_duoc_cai_dat_quyen), Toast.LENGTH_SHORT).show()
                                 }
                             }
                         ) {
-                            Text("Cấp quyền")
+                            Text(stringResource(R.string.text_cap_quyen))
                         }
                     }
                 }
@@ -397,12 +400,12 @@ fun SettingsScreen(
                         Icon(Icons.Rounded.Sync, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.width(TraySpace.sm))
                         Text(
-                            text = "Đường dẫn & Syncthing",
+                            text = stringResource(R.string.text_duong_dan_syncthing),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.weight(1f)
                         )
-                        Text(if (pathsExpanded) "Thu gọn" else "Mở", style = MaterialTheme.typography.labelMedium,
+                        Text(if (pathsExpanded) stringResource(R.string.text_thu_gon) else stringResource(R.string.text_mo), style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary)
                     }
 
@@ -413,12 +416,12 @@ fun SettingsScreen(
                     OutlinedTextField(
                         value = notesRootDir,
                         onValueChange = { notesRootDir = it },
-                        label = { Text("Thư mục Note chính") },
+                        label = { Text(stringResource(R.string.text_thu_muc_note_chinh)) },
                         modifier = Modifier.fillMaxWidth(),
                         shape = MaterialTheme.shapes.small,
                         trailingIcon = {
                             IconButton(onClick = { notesRootFolderLauncher.launch(null) }) {
-                                Icon(Icons.Rounded.FolderOpen, contentDescription = "Duyệt thư mục", tint = MaterialTheme.colorScheme.primary)
+                                Icon(Icons.Rounded.FolderOpen, contentDescription = stringResource(R.string.text_duyet_thu_muc), tint = MaterialTheme.colorScheme.primary)
                             }
                         }
                     )
@@ -427,12 +430,12 @@ fun SettingsScreen(
                     OutlinedTextField(
                         value = dailyDir,
                         onValueChange = { dailyDir = it },
-                        label = { Text("Thư mục Daily") },
+                        label = { Text(stringResource(R.string.text_thu_muc_daily)) },
                         modifier = Modifier.fillMaxWidth(),
                         shape = MaterialTheme.shapes.small,
                         trailingIcon = {
                             IconButton(onClick = { dailyFolderLauncher.launch(null) }) {
-                                Icon(Icons.Rounded.FolderOpen, contentDescription = "Duyệt thư mục", tint = MaterialTheme.colorScheme.primary)
+                                Icon(Icons.Rounded.FolderOpen, contentDescription = stringResource(R.string.text_duyet_thu_muc), tint = MaterialTheme.colorScheme.primary)
                             }
                         }
                     )
@@ -441,12 +444,12 @@ fun SettingsScreen(
                     OutlinedTextField(
                         value = deadlineFile,
                         onValueChange = { deadlineFile = it },
-                        label = { Text("Tệp Deadline") },
+                        label = { Text(stringResource(R.string.text_tep_deadline)) },
                         modifier = Modifier.fillMaxWidth(),
                         shape = MaterialTheme.shapes.small,
                         trailingIcon = {
                             IconButton(onClick = { deadlineFileLauncher.launch(arrayOf("text/markdown", "text/plain", "*/*")) }) {
-                                Icon(Icons.AutoMirrored.Rounded.InsertDriveFile, contentDescription = "Chọn tệp", tint = MaterialTheme.colorScheme.primary)
+                                Icon(Icons.AutoMirrored.Rounded.InsertDriveFile, contentDescription = stringResource(R.string.text_chon_tep), tint = MaterialTheme.colorScheme.primary)
                             }
                         }
                     )
@@ -455,12 +458,12 @@ fun SettingsScreen(
                     OutlinedTextField(
                         value = calendarFile,
                         onValueChange = { calendarFile = it },
-                        label = { Text("Tệp Lịch biểu (calendar.json)") },
+                        label = { Text(stringResource(R.string.text_tep_lich_bieu_calendar_json)) },
                         modifier = Modifier.fillMaxWidth(),
                         shape = MaterialTheme.shapes.small,
                         trailingIcon = {
                             IconButton(onClick = { calendarFileLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }) {
-                                Icon(Icons.AutoMirrored.Rounded.InsertDriveFile, contentDescription = "Chọn tệp", tint = MaterialTheme.colorScheme.primary)
+                                Icon(Icons.AutoMirrored.Rounded.InsertDriveFile, contentDescription = stringResource(R.string.text_chon_tep), tint = MaterialTheme.colorScheme.primary)
                             }
                         }
                     )
@@ -473,14 +476,14 @@ fun SettingsScreen(
                         OutlinedButton(
                             onClick = {
                                 viewModel.resetToDefaults()
-                                Toast.makeText(context, "Đã đặt lại đường dẫn mặc định", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.text_da_dat_lai_duong_dan_mac_dinh), Toast.LENGTH_SHORT).show()
                             },
                             shape = MaterialTheme.shapes.small,
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Mặc định")
+                            Text(stringResource(R.string.text_mac_dinh))
                         }
 
                         Button(
@@ -491,14 +494,14 @@ fun SettingsScreen(
                                     deadlineFile = deadlineFile,
                                     calendarFile = calendarFile
                                 )
-                                Toast.makeText(context, "Đã lưu cài đặt", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.text_da_luu_cai_dat), Toast.LENGTH_SHORT).show()
                             },
                             shape = MaterialTheme.shapes.small,
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Lưu")
+                            Text(stringResource(R.string.text_luu))
                         }
                     }
                         }

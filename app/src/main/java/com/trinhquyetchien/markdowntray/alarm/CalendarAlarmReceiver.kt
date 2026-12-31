@@ -28,7 +28,7 @@ class CalendarAlarmReceiver : BroadcastReceiver() {
         }
 
         val notificationId = intent.getIntExtra(EXTRA_ID, (System.currentTimeMillis() % 100000).toInt())
-        val title = intent.getStringExtra(EXTRA_TITLE) ?: "Báo thức"
+        val title = intent.getStringExtra(EXTRA_TITLE) ?: context.getString(R.string.alarm_default_title)
         val note = intent.getStringExtra(EXTRA_NOTE) ?: ""
         val sourceKey = intent.getStringExtra(EXTRA_SOURCE_KEY)
         val sourceRepeating = intent.getBooleanExtra(EXTRA_SOURCE_REPEATING, false)
@@ -81,7 +81,7 @@ class CalendarAlarmReceiver : BroadcastReceiver() {
                     snoozeMs,
                     notificationId,
                     title,
-                    "$note (Báo lại)",
+                    context.getString(R.string.alarm_snooze_suffix, note),
                     reminderType = ReminderType.fromString(intent.getStringExtra(EXTRA_REMINDER_TYPE)),
                     sourceKey = sourceKey,
                     sourceRepeating = sourceRepeating
@@ -147,7 +147,8 @@ class CalendarAlarmReceiver : BroadcastReceiver() {
         // Make sure the notification channels are ready
         CalendarAlarmScheduler.createNotificationChannel(context)
 
-        val attemptSuffix = if (repeatCount > 1) " (Lần $attempt/$repeatCount)" else ""
+        val attemptSuffix = if (repeatCount > 1)
+            context.getString(R.string.alarm_attempt_suffix, attempt, repeatCount) else ""
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         if (reminderType == ReminderType.NOTIFICATION) {
@@ -162,9 +163,9 @@ class CalendarAlarmReceiver : BroadcastReceiver() {
             )
             val notification = NotificationCompat.Builder(context, CalendarAlarmScheduler.NOTIFICATION_CHANNEL_ID)
                 .setSmallIcon(R.mipmap.ic_launcher)
-                .setContentTitle("🔔 $title$attemptSuffix")
-                .setContentText(note.ifEmpty { "Nhắc nhở công việc!" })
-                .setStyle(NotificationCompat.BigTextStyle().bigText(note.ifEmpty { "Nhắc nhở công việc!" }))
+                .setContentTitle(context.getString(R.string.alarm_notification_title, title, attemptSuffix))
+                .setContentText(note.ifEmpty { context.getString(R.string.alarm_fallback_notification) })
+                .setStyle(NotificationCompat.BigTextStyle().bigText(note.ifEmpty { context.getString(R.string.alarm_fallback_notification) }))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setAutoCancel(true)
@@ -224,17 +225,17 @@ class CalendarAlarmReceiver : BroadcastReceiver() {
 
         val notification = NotificationCompat.Builder(context, CalendarAlarmScheduler.CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("⏰ $title$attemptSuffix")
-            .setContentText(note.ifEmpty { "Đến giờ hẹn báo thức!" })
-            .setStyle(NotificationCompat.BigTextStyle().bigText(note.ifEmpty { "Đến giờ hẹn báo thức!" }))
+            .setContentTitle(context.getString(R.string.alarm_fullscreen_title, title, attemptSuffix))
+            .setContentText(note.ifEmpty { context.getString(R.string.alarm_fallback_ring) })
+            .setStyle(NotificationCompat.BigTextStyle().bigText(note.ifEmpty { context.getString(R.string.alarm_fallback_ring) }))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(false)
             .setOngoing(true)
             .setContentIntent(fullScreenPendingIntent)
             .setFullScreenIntent(fullScreenPendingIntent, true) // Heads-up / Full-screen when screen off
-            .addAction(0, "TẮT BÁO THỨC", dismissPendingIntent)
-            .addAction(0, "BÁO LẠI (5p)", snoozePendingIntent)
+            .addAction(0, context.getString(R.string.alarm_action_dismiss), dismissPendingIntent)
+            .addAction(0, context.getString(R.string.alarm_action_snooze), snoozePendingIntent)
             .build()
 
         notificationManager.notify(notificationId, notification)

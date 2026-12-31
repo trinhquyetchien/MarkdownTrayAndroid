@@ -185,7 +185,7 @@ class NotesListViewModel(
     fun createNote(name: String): Boolean {
         val clean = if (name.endsWith(".md", ignoreCase = true)) name else "$name.md"
         val target = File(_uiState.value.currentFolder, clean)
-        val success = storageManager.writeText(target, "# ${target.nameWithoutExtension}\n\n- [ ] Nhiệm vụ đầu tiên\n")
+        val success = storageManager.writeText(target, storageManager.newNoteTemplate(target.nameWithoutExtension))
         if (success) {
             refreshList()
             openNote(target)

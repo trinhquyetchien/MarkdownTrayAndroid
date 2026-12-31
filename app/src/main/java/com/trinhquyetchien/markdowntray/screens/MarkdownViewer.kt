@@ -1,5 +1,8 @@
 package com.trinhquyetchien.markdowntray.screens
 
+import com.trinhquyetchien.markdowntray.R
+
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -119,12 +122,13 @@ fun MarkdownViewer(
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleMedium)
                     if (totalCount > 0) {
-                        Text(if (pendingCount == 0) "Đã hoàn thành tất cả công việc" else "$completedCount/$totalCount hoàn thành · $pendingCount còn lại",
+                        Text(if (pendingCount == 0) stringResource(R.string.text_da_hoan_thanh_tat_ca_cong_viec)
+                            else stringResource(R.string.markdown_task_progress, completedCount, totalCount, pendingCount),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 IconButton(onClick = { showEditDialog = true }) {
-                    Icon(Icons.Rounded.Edit, "Sửa Markdown", tint = MaterialTheme.colorScheme.primary)
+                    Icon(Icons.Rounded.Edit, stringResource(R.string.text_sua_markdown), tint = MaterialTheme.colorScheme.primary)
                 }
             }
             if (totalCount > 0) {
@@ -154,8 +158,8 @@ fun MarkdownViewer(
         ) {
             if (nodes.isEmpty()) {
                 item {
-                    TrayEmptyState(Icons.Rounded.Inbox, "Trang ghi chú còn trống",
-                        "Thêm công việc bên dưới hoặc mở trình soạn thảo để bắt đầu.")
+                    TrayEmptyState(Icons.Rounded.Inbox, stringResource(R.string.text_trang_ghi_chu_con_trong),
+                        stringResource(R.string.text_them_cong_viec_ben_duoi_hoac_mo_trinh_soan))
                 }
             } else {
                 itemsIndexed(nodes, key = { index, node ->
@@ -220,7 +224,7 @@ fun MarkdownViewer(
                     onValueChange = { newTaskText = it },
                     placeholder = {
                         Text(
-                            text = "Nhiệm vụ mới...",
+                            text = stringResource(R.string.text_nhiem_vu_moi),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -257,7 +261,7 @@ fun MarkdownViewer(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Add,
-                        contentDescription = "Thêm task",
+                        contentDescription = stringResource(R.string.text_them_task),
                         tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(20.dp)
                     )
@@ -301,15 +305,15 @@ private fun TaskCardItem(
     }
     val cardColor by animateColorAsState(
         targetValue = if (task.isChecked) primaryColor.copy(alpha = 0.10f) else Color.Transparent,
-        animationSpec = tween(TrayMotion.short), label = "Nền task"
+        animationSpec = tween(TrayMotion.short), label = stringResource(R.string.text_nen_task)
     )
     val taskColor by animateColorAsState(
         targetValue = if (task.isChecked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-        animationSpec = tween(TrayMotion.short), label = "Màu task"
+        animationSpec = tween(TrayMotion.short), label = stringResource(R.string.text_mau_task)
     )
     val checkScale by animateFloatAsState(
         targetValue = if (task.isChecked) 1.08f else 1f,
-        animationSpec = tween(TrayMotion.short), label = "Tích task"
+        animationSpec = tween(TrayMotion.short), label = stringResource(R.string.text_tich_task)
     )
 
     Surface(
@@ -349,7 +353,7 @@ private fun TaskCardItem(
                 if (badges.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = badges.joinToString("  ·  "),
+                        text = badges.joinToString(stringResource(R.string.text_2)),
                         style = MaterialTheme.typography.labelSmall,
                         color = if (task.isChecked) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                         else MaterialTheme.colorScheme.primary
@@ -361,7 +365,7 @@ private fun TaskCardItem(
                 IconButton(onClick = onConfigureDetail) {
                     Icon(
                         imageVector = Icons.Rounded.Schedule,
-                        contentDescription = "Thời gian & Nhắc nhở",
+                        contentDescription = stringResource(R.string.text_thoi_gian_nhac_nho),
                         tint = if (badges.isNotEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -370,12 +374,12 @@ private fun TaskCardItem(
             if (onUpdateText != null || onDelete != null) {
                 Box {
                     IconButton(onClick = { showTaskMenu = true }) {
-                        Icon(Icons.Rounded.MoreVert, "Tùy chọn nhiệm vụ", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(Icons.Rounded.MoreVert, stringResource(R.string.text_tuy_chon_nhiem_vu), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     DropdownMenu(expanded = showTaskMenu, onDismissRequest = { showTaskMenu = false }) {
-                        if (onUpdateText != null) DropdownMenuItem(text = { Text("Chỉnh sửa") },
+                        if (onUpdateText != null) DropdownMenuItem(text = { Text(stringResource(R.string.text_chinh_sua)) },
                             onClick = { showTaskMenu = false; showEditDialog = true })
-                        if (onDelete != null) DropdownMenuItem(text = { Text("Xóa", color = MaterialTheme.colorScheme.error) },
+                        if (onDelete != null) DropdownMenuItem(text = { Text(stringResource(R.string.text_xoa), color = MaterialTheme.colorScheme.error) },
                             onClick = { showTaskMenu = false; showDeleteConfirm = true })
                     }
                 }
@@ -388,12 +392,12 @@ private fun TaskCardItem(
         var editFieldValue by remember { mutableStateOf(task.text) }
         AlertDialog(
             onDismissRequest = { showEditDialog = false },
-            title = { Text("Chỉnh sửa nhiệm vụ", fontWeight = FontWeight.SemiBold) },
+            title = { Text(stringResource(R.string.text_chinh_sua_nhiem_vu), fontWeight = FontWeight.SemiBold) },
             text = {
                 OutlinedTextField(
                     value = editFieldValue,
                     onValueChange = { editFieldValue = it },
-                    label = { Text("Nội dung task") },
+                    label = { Text(stringResource(R.string.text_noi_dung_task)) },
                     modifier = Modifier.fillMaxWidth()
                 )
             },
@@ -406,12 +410,12 @@ private fun TaskCardItem(
                         }
                     }
                 ) {
-                    Text("Lưu", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.text_luu), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showEditDialog = false }) {
-                    Text("Hủy")
+                    Text(stringResource(R.string.text_huy))
                 }
             }
         )
@@ -421,8 +425,8 @@ private fun TaskCardItem(
     if (showDeleteConfirm && onDelete != null) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("Xóa nhiệm vụ?", fontWeight = FontWeight.SemiBold) },
-            text = { Text("\"${task.text}\" sẽ bị xóa khỏi file.") },
+            title = { Text(stringResource(R.string.text_xoa_nhiem_vu), fontWeight = FontWeight.SemiBold) },
+            text = { Text(stringResource(R.string.task_delete_confirmation, task.text)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -430,12 +434,12 @@ private fun TaskCardItem(
                         showDeleteConfirm = false
                     }
                 ) {
-                    Text("Xóa", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.text_xoa), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text("Hủy")
+                    Text(stringResource(R.string.text_huy))
                 }
             }
         )
@@ -616,20 +620,20 @@ fun ModernMarkdownEditorDialog(
                 TrayTopBar(
                     title = {
                         Text(
-                            text = "Soạn thảo Markdown",
+                            text = stringResource(R.string.text_soan_thao_markdown),
                             style = MaterialTheme.typography.titleMedium
                         )
                     },
                     navigationIcon = {
                         IconButton(onClick = onDismiss) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Đóng")
+                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.text_dong))
                         }
                     },
                     actions = {
                         IconButton(onClick = { onSave(textFieldValue.text) }) {
                             Icon(
                                 Icons.Rounded.Save,
-                                contentDescription = "Lưu",
+                                contentDescription = stringResource(R.string.text_luu),
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(22.dp)
                             )
@@ -682,12 +686,12 @@ fun ModernMarkdownEditorDialog(
                     Tab(
                         selected = selectedTab == 0,
                         onClick = { selectedTab = 0 },
-                        text = { Text("Soạn thảo", style = MaterialTheme.typography.labelLarge) }
+                        text = { Text(stringResource(R.string.text_soan_thao), style = MaterialTheme.typography.labelLarge) }
                     )
                     Tab(
                         selected = selectedTab == 1,
                         onClick = { selectedTab = 1 },
-                        text = { Text("Xem trước", style = MaterialTheme.typography.labelLarge) }
+                        text = { Text(stringResource(R.string.text_xem_truoc), style = MaterialTheme.typography.labelLarge) }
                     )
                 }
 

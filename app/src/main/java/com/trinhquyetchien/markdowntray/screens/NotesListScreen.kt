@@ -1,5 +1,8 @@
 package com.trinhquyetchien.markdowntray.screens
 
+import com.trinhquyetchien.markdowntray.R
+
+import androidx.compose.ui.res.stringResource
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -110,7 +113,7 @@ fun NotesListScreen(
                 title = {
                     Column {
                         Text(
-                            text = if (uiState.currentFolder.absolutePath == uiState.rootFolder.absolutePath) "Thư viện"
+                            text = if (uiState.currentFolder.absolutePath == uiState.rootFolder.absolutePath) stringResource(R.string.text_thu_vien)
                             else uiState.currentFolder.name,
                             style = MaterialTheme.typography.titleLarge
                         )
@@ -128,7 +131,7 @@ fun NotesListScreen(
                         IconButton(onClick = { viewModel.navigateUp() }) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Quay lại",
+                                contentDescription = stringResource(R.string.text_quay_lai),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -136,7 +139,7 @@ fun NotesListScreen(
                         IconButton(onClick = onClose) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
-                                contentDescription = "Đóng",
+                                contentDescription = stringResource(R.string.text_dong),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -147,7 +150,7 @@ fun NotesListScreen(
                     IconButton(onClick = { viewModel.setShowNewFolderDialog(true) }) {
                         Icon(
                             imageVector = Icons.Rounded.CreateNewFolder,
-                            contentDescription = "Tạo thư mục",
+                            contentDescription = stringResource(R.string.text_tao_thu_muc),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -164,7 +167,7 @@ fun NotesListScreen(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
-                Icon(Icons.Rounded.Add, contentDescription = "Tạo ghi chú mới")
+                Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.text_tao_ghi_chu_moi))
             }
         }
     ) { innerPadding ->
@@ -177,12 +180,12 @@ fun NotesListScreen(
             OutlinedTextField(
                 value = uiState.searchQuery,
                 onValueChange = { viewModel.setSearchQuery(it) },
-                placeholder = { Text("Tìm kiếm ghi chú...", style = MaterialTheme.typography.bodyMedium) },
+                placeholder = { Text(stringResource(R.string.text_tim_kiem_ghi_chu), style = MaterialTheme.typography.bodyMedium) },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                 trailingIcon = {
                     if (uiState.searchQuery.isNotEmpty()) {
                         IconButton(onClick = { viewModel.setSearchQuery("") }) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Xóa tìm kiếm", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.text_xoa_tim_kiem), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 },
@@ -212,7 +215,7 @@ fun NotesListScreen(
                     val isRoot = uiState.currentFolder.absolutePath == uiState.rootFolder.absolutePath
                     AssistChip(
                         onClick = { viewModel.navigateToFolder(uiState.rootFolder) },
-                        label = { Text("Tất cả", fontWeight = if (isRoot) FontWeight.Bold else FontWeight.Normal) },
+                        label = { Text(stringResource(R.string.text_tat_ca), fontWeight = if (isRoot) FontWeight.Bold else FontWeight.Normal) },
                         shape = MaterialTheme.shapes.small,
                         leadingIcon = {
                             Icon(
@@ -269,8 +272,8 @@ fun NotesListScreen(
                 if (uiState.filesAndDirs.isEmpty()) {
                     item {
                         TrayEmptyState(Icons.Rounded.Folder,
-                            if (uiState.searchQuery.isEmpty()) "Thư mục trống" else "Không tìm thấy ghi chú",
-                            if (uiState.searchQuery.isEmpty()) "Chạm + để tạo ghi chú đầu tiên." else "Thử một tên khác hoặc xóa bộ lọc tìm kiếm.")
+                            if (uiState.searchQuery.isEmpty()) stringResource(R.string.text_thu_muc_trong) else stringResource(R.string.text_khong_tim_thay_ghi_chu),
+                            if (uiState.searchQuery.isEmpty()) stringResource(R.string.text_cham_de_tao_ghi_chu_dau_tien) else stringResource(R.string.text_thu_mot_ten_khac_hoac_xoa_bo_loc_tim_kiem))
                     }
                 } else {
                     items(uiState.filesAndDirs, key = { it.absolutePath }) { file ->
@@ -309,7 +312,7 @@ fun NotesListScreen(
                         },
                         navigationIcon = {
                             IconButton(onClick = { viewModel.closeActiveNote() }) {
-                                Icon(Icons.Rounded.Close, contentDescription = "Đóng", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.text_dong), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         },
                         colors = TopAppBarDefaults.topAppBarColors(
@@ -331,7 +334,7 @@ fun NotesListScreen(
                     onSaveRawContent = { newContent ->
                         val success = viewModel.saveRawContent(newContent)
                         if (success) {
-                            Toast.makeText(context, "Đã lưu ghi chú", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.text_da_luu_ghi_chu), Toast.LENGTH_SHORT).show()
                         }
                     },
                     onDeleteTask = { lineIndex ->
@@ -353,14 +356,14 @@ fun NotesListScreen(
         var noteTitle by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { viewModel.setShowNewFileDialog(false) },
-            title = { Text("Tạo ghi chú mới", fontWeight = FontWeight.SemiBold) },
+            title = { Text(stringResource(R.string.text_tao_ghi_chu_moi), fontWeight = FontWeight.SemiBold) },
             shape = MaterialTheme.shapes.large,
             text = {
                 OutlinedTextField(
                     value = noteTitle,
                     onValueChange = { noteTitle = it },
-                    label = { Text("Tên ghi chú") },
-                    placeholder = { Text("Ví dụ: KeHoachTuan") },
+                    label = { Text(stringResource(R.string.text_ten_ghi_chu)) },
+                    placeholder = { Text(stringResource(R.string.text_vi_du_kehoachtuan)) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.small,
                     singleLine = true
@@ -372,18 +375,18 @@ fun NotesListScreen(
                         if (noteTitle.isNotBlank()) {
                             val success = viewModel.createNote(noteTitle.trim())
                             if (!success) {
-                                Toast.makeText(context, "Lỗi tạo file", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.text_loi_tao_file), Toast.LENGTH_SHORT).show()
                             }
                             viewModel.setShowNewFileDialog(false)
                         }
                     }
                 ) {
-                    Text("Tạo", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.text_tao), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.setShowNewFileDialog(false) }) {
-                    Text("Hủy")
+                    Text(stringResource(R.string.text_huy))
                 }
             }
         )
@@ -394,14 +397,14 @@ fun NotesListScreen(
         var folderName by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { viewModel.setShowNewFolderDialog(false) },
-            title = { Text("Tạo thư mục mới", fontWeight = FontWeight.SemiBold) },
+            title = { Text(stringResource(R.string.text_tao_thu_muc_moi), fontWeight = FontWeight.SemiBold) },
             shape = MaterialTheme.shapes.large,
             text = {
                 OutlinedTextField(
                     value = folderName,
                     onValueChange = { folderName = it },
-                    label = { Text("Tên thư mục") },
-                    placeholder = { Text("Ví dụ: ProjectA") },
+                    label = { Text(stringResource(R.string.text_ten_thu_muc)) },
+                    placeholder = { Text(stringResource(R.string.text_vi_du_projecta)) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.small,
                     singleLine = true
@@ -413,20 +416,20 @@ fun NotesListScreen(
                         if (folderName.isNotBlank()) {
                             val success = viewModel.createFolder(folderName.trim())
                             if (success) {
-                                Toast.makeText(context, "Đã tạo thư mục", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.text_da_tao_thu_muc), Toast.LENGTH_SHORT).show()
                             } else {
-                                Toast.makeText(context, "Không thể tạo thư mục", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.text_khong_the_tao_thu_muc), Toast.LENGTH_SHORT).show()
                             }
                             viewModel.setShowNewFolderDialog(false)
                         }
                     }
                 ) {
-                    Text("Tạo", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.text_tao), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.setShowNewFolderDialog(false) }) {
-                    Text("Hủy")
+                    Text(stringResource(R.string.text_huy))
                 }
             }
         )
@@ -438,13 +441,13 @@ fun NotesListScreen(
         var newName by remember { mutableStateOf(target.name) }
         AlertDialog(
             onDismissRequest = { viewModel.setTargetItemForRename(null) },
-            title = { Text("Đổi tên", fontWeight = FontWeight.SemiBold) },
+            title = { Text(stringResource(R.string.text_doi_ten), fontWeight = FontWeight.SemiBold) },
             shape = MaterialTheme.shapes.large,
             text = {
                 OutlinedTextField(
                     value = newName,
                     onValueChange = { newName = it },
-                    label = { Text("Tên mới") },
+                    label = { Text(stringResource(R.string.text_ten_moi)) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.small,
                     singleLine = true
@@ -456,20 +459,20 @@ fun NotesListScreen(
                         if (newName.isNotBlank() && newName != target.name) {
                             val success = viewModel.renameItem(target, newName)
                             if (success) {
-                                Toast.makeText(context, "Đã đổi tên", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.text_da_doi_ten), Toast.LENGTH_SHORT).show()
                             } else {
-                                Toast.makeText(context, "Lỗi đổi tên", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.text_loi_doi_ten), Toast.LENGTH_SHORT).show()
                             }
                             viewModel.setTargetItemForRename(null)
                         }
                     }
                 ) {
-                    Text("Lưu", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.text_luu), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.setTargetItemForRename(null) }) {
-                    Text("Hủy")
+                    Text(stringResource(R.string.text_huy))
                 }
             }
         )
@@ -481,28 +484,28 @@ fun NotesListScreen(
         AlertDialog(
             onDismissRequest = { viewModel.setTargetItemForDelete(null) },
             shape = MaterialTheme.shapes.large,
-            title = { Text("Xác nhận xóa?", fontWeight = FontWeight.SemiBold) },
+            title = { Text(stringResource(R.string.text_xac_nhan_xoa), fontWeight = FontWeight.SemiBold) },
             text = {
-                Text("Bạn có chắc muốn xóa \"${target.name}\"? Toàn bộ dữ liệu sẽ bị xóa khỏi bộ nhớ thiết bị.")
+                Text(stringResource(R.string.folder_delete_confirmation, target.name))
             },
             confirmButton = {
                 TextButton(
                     onClick = {
                         val success = viewModel.deleteItem(target)
                         if (success) {
-                            Toast.makeText(context, "Đã xóa", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.text_da_xoa), Toast.LENGTH_SHORT).show()
                         } else {
-                            Toast.makeText(context, "Lỗi xóa", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.text_loi_xoa), Toast.LENGTH_SHORT).show()
                         }
                         viewModel.setTargetItemForDelete(null)
                     }
                 ) {
-                    Text("Xóa", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.text_xoa), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.setTargetItemForDelete(null) }) {
-                    Text("Hủy")
+                    Text(stringResource(R.string.text_huy))
                 }
             }
         )
@@ -563,7 +566,7 @@ private fun FileOrFolderItem(
 
                 val subInfo = if (file.isDirectory) {
                     val count = file.list()?.size ?: 0
-                    "$count mục"
+                    stringResource(R.string.notes_count_items, count)
                 } else {
                     storageManager.formatFileSize(file.length())
                 }
@@ -579,7 +582,7 @@ private fun FileOrFolderItem(
                 IconButton(onClick = { showMenu = true }, modifier = Modifier.size(TraySize.touch)) {
                     Icon(
                         imageVector = Icons.Rounded.MoreVert,
-                        contentDescription = "Tùy chọn",
+                        contentDescription = stringResource(R.string.text_tuy_chon),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -589,7 +592,7 @@ private fun FileOrFolderItem(
                     onDismissRequest = { showMenu = false }
                 ) {
                     DropdownMenuItem(
-                        text = { Text("Đổi tên") },
+                        text = { Text(stringResource(R.string.text_doi_ten)) },
                         onClick = {
                             showMenu = false
                             onRename()
@@ -598,7 +601,7 @@ private fun FileOrFolderItem(
                     )
 
                     DropdownMenuItem(
-                        text = { Text("Xóa", color = MaterialTheme.colorScheme.error) },
+                        text = { Text(stringResource(R.string.text_xoa), color = MaterialTheme.colorScheme.error) },
                         onClick = {
                             showMenu = false
                             onDelete()

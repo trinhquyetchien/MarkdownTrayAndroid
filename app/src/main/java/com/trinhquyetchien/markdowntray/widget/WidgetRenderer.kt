@@ -89,24 +89,25 @@ internal object WidgetRenderer {
         if (kind == WidgetKind.CALENDAR) {
             WidgetFileSync.watch(context, kind, storage.getTodayFile(), "daily")
         }
+        val widgetStrings = WidgetStrings.from(context)
         val content = when (kind) {
             WidgetKind.TODAY -> WidgetPresentation.todayNotes(
-                MarkdownParser.parse(storage.readText(file))
+                MarkdownParser.parse(storage.readText(file)), widgetStrings
             )
             WidgetKind.DEADLINE -> WidgetPresentation.deadlines(
                 nodes = MarkdownParser.parse(storage.readText(file)),
-                configs = storage.loadDeadlineReminders().associateBy { it.taskKey }
+                configs = storage.loadDeadlineReminders().associateBy { it.taskKey },
+                strings = widgetStrings
             )
             WidgetKind.CALENDAR -> {
                 val date = storage.getTodayDateString()
-                DailyTaskCalendarRepository.materialize(
-                    File(storage.dailyNotesDir), date,
-                    CalendarRepository.loadEvents(storage.getCalendarFile())
-                )
-                val dailyTasks = DailyTaskCalendarRepository.load(File(storage.dailyNotesDir), date)
-                WidgetPresentation.calendar(CalendarUtils.getOccurrencesForDate(dailyTasks, date))
+                val dailyTasks = DailyTaskCalendarRepository.load(File(storage.dailyNotesDir), date, storage.defaultEventColor)
+                val jsonEvents = CalendarRepository.loadEvents(storage.getCalendarFile())
+                val linkedIds = dailyTasks.mapNotNull { it.note.takeIf(String::isNotBlank) }.toSet()
+                val combined = dailyTasks + jsonEvents.filterNot { it.id in linkedIds && it.repeatDays.isEmpty() }
+                WidgetPresentation.calendar(CalendarUtils.getOccurrencesForDate(combined, date), widgetStrings)
             }
-            WidgetKind.ALARM -> WidgetPresentation.alarms(storage.loadStandaloneAlarms())
+            WidgetKind.ALARM -> WidgetPresentation.alarms(storage.loadStandaloneAlarms(), widgetStrings)
         }
         val dark = when (storage.themeMode) {
             ThemeMode.DARK -> true
@@ -131,15 +132,15 @@ internal object WidgetRenderer {
         height: Int
     ): RemoteViews {
         val compact = width < 185 || height < 145
-        val ink = Color.parseColor(if (dark) "#E4EBE4" else "#20352F")
-        val muted = Color.parseColor(if (dark) "#B9C8BE" else "#4D5B54")
-        val accent = Color.parseColor(when (kind) {
-            WidgetKind.TODAY -> if (dark) "#F8BC72" else "#9A5B16"
-            WidgetKind.CALENDAR -> if (dark) "#8EC8FA" else "#2367A1"
-            WidgetKind.ALARM -> if (dark) "#C5AFF6" else "#7655A7"
-            WidgetKind.DEADLINE -> if (dark) "#F28F80" else "#BF5649"
+        val ink = context.getColor(if (dark) R.color.tray_ink_dark else R.color.tray_ink_light)
+        val muted = context.getColor(if (dark) R.color.tray_muted_dark else R.color.tray_muted_light)
+        val accent = context.getColor(when (kind) {
+            WidgetKind.TODAY -> if (dark) R.color.widget_today_accent_dark else R.color.widget_today_accent_light
+            WidgetKind.CALENDAR -> if (dark) R.color.widget_calendar_accent_dark else R.color.widget_calendar_accent_light
+            WidgetKind.ALARM -> if (dark) R.color.widget_alarm_accent_dark else R.color.widget_alarm_accent_light
+            WidgetKind.DEADLINE -> if (dark) R.color.widget_deadline_accent_dark else R.color.widget_deadline_accent_light
         })
-        val activeGreen = Color.parseColor(if (dark) "#9DD4C7" else "#176B63")
+        val activeGreen = context.getColor(if (dark) R.color.tray_primary_dark else R.color.tray_primary_light)
         val root = RemoteViews(context.packageName, R.layout.widget_panel)
         root.setInt(R.id.widget_root, "setBackgroundResource", if (dark) R.drawable.widget_bg_dark else R.drawable.widget_bg_light)
         root.setTextViewText(R.id.widget_title, content.title)
@@ -165,7 +166,7 @@ internal object WidgetRenderer {
         root.setViewVisibility(R.id.widget_subtitle, if (compact || content.subtitle.isEmpty()) View.GONE else View.VISIBLE)
         root.setTextViewText(R.id.widget_subtitle, content.subtitle)
         root.setViewVisibility(R.id.widget_empty, if (content.rows.isEmpty()) View.VISIBLE else View.GONE)
-        root.setViewVisibility(R.id.widget_scroll, if (content.rows.isEmpty()) View.GONE else View.VISIBLE)
+        root.setViewVisibility(R.id.widget_rows, if (content.rows.isEmpty()) View.GONE else View.VISIBLE)
         root.setTextViewText(R.id.widget_empty, content.emptyMessage)
         root.removeAllViews(R.id.widget_rows)
 

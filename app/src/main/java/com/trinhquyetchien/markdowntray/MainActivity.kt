@@ -1,5 +1,6 @@
 package com.trinhquyetchien.markdowntray
 
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -152,7 +153,7 @@ private fun AppRoot(
                         )
                     }
                     Text(
-                        text = "Kết nối thư mục ghi chú",
+                        text = stringResource(R.string.text_ket_noi_thu_muc_ghi_chu),
                         style = MaterialTheme.typography.titleLarge
                     )
                 }
@@ -160,10 +161,10 @@ private fun AppRoot(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Cho phép Markdown Tray đọc, ghi và đồng bộ Markdown, lịch và báo thức với thư mục Syncthing trên thiết bị."
+                        text = stringResource(R.string.text_cho_phep_markdown_tray_doc_ghi_va_dong_bo)
                     )
                     Text(
-                        text = "Bạn có thể cấp quyền ngay hoặc tiếp tục thiết lập sau trong Cài đặt.",
+                        text = stringResource(R.string.text_ban_co_the_cap_quyen_ngay_hoac_tiep_tuc_th),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -182,12 +183,12 @@ private fun AppRoot(
                 ) {
                     Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(8.dp))
-                    Text("Cấp quyền ngay")
+                    Text(stringResource(R.string.text_cap_quyen_ngay))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showStorageDialog = false }) {
-                    Text("Để sau")
+                    Text(stringResource(R.string.text_de_sau))
                 }
             }
         )

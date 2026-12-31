@@ -44,10 +44,10 @@ class AlarmSoundService : Service() {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channel = NotificationChannel(
             SERVICE_CHANNEL_ID,
-            "Trạng thái chuông báo thức",
+            getString(R.string.alarm_service_channel),
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "Trạng thái của chuông đang phát"
+            description = getString(R.string.alarm_service_channel_description)
             setSound(null, null)
             enableVibration(false)
             setShowBadge(false)
@@ -58,8 +58,8 @@ class AlarmSoundService : Service() {
     private fun buildForegroundNotification(): android.app.Notification {
         return NotificationCompat.Builder(this, SERVICE_CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("Đang phát chuông báo thức")
-            .setContentText("Mở Markdown Tray để tắt hoặc báo lại")
+            .setContentTitle(getString(R.string.alarm_service_title))
+            .setContentText(getString(R.string.alarm_service_text))
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setOngoing(true)

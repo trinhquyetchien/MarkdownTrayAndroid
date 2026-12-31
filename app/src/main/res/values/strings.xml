@@ -1,3 +1,375 @@
 <resources>
     <string name="app_name">Markdown Tray</string>
+    <string name="text_hom_nay" formatted="false">Hôm nay</string>
+    <string name="text_cai_dat" formatted="false">Cài đặt</string>
+    <string name="text_02d_02d_02d_02d" formatted="false">%02d:%02d–%02d:%02d</string>
+    <string name="text_cham_de_doi_gio" formatted="false">Chạm để đổi giờ</string>
+    <string name="text_tao_thu_muc_moi" formatted="false">Tạo thư mục mới</string>
+    <string name="text_xoa_cong_viec" formatted="false">Xóa công việc</string>
+    <string name="text_bao_lai_sau_5_phut" formatted="false">Báo lại sau 5 phút</string>
+    <string name="text_chuyen_sang_hom_nay" formatted="false">Chuyển sang hôm nay</string>
+    <string name="text_da_cap_quyen_bo_nho" formatted="false">Đã cấp quyền bộ nhớ</string>
+    <string name="text_lich_cua_ban" formatted="false">Lịch của bạn</string>
+    <string name="text_duyet_thu_muc" formatted="false">Duyệt thư mục</string>
+    <string name="text_ngay_ket_thuc_lap_khong_hop_le" formatted="false">Ngày kết thúc lặp không hợp lệ</string>
+    <string name="text_thang_truoc" formatted="false">Tháng trước</string>
+    <string name="text_truoc_30p" formatted="false">Trước 30p</string>
+    <string name="text_xoa_nhiem_vu" formatted="false">Xóa nhiệm vụ?</string>
+    <string name="text_thu_muc_daily" formatted="false">Thư mục Daily</string>
+    <string name="text_chi_ap_dung_cho_cong_viec_nay" formatted="false">Chỉ áp dụng cho công việc này</string>
+    <string name="text_da_tao_su_kien" formatted="false">Đã tạo sự kiện</string>
+    <string name="text_lap_tuan" formatted="false">Lặp tuần</string>
+    <string name="text_lich" formatted="false">Lịch</string>
+    <string name="text_khong_co_bao_thuc_lich_nao_trong_ngay_nay" formatted="false">Không có báo thức lịch nào trong ngày này.</string>
+    <string name="text_ten_thu_muc" formatted="false">Tên thư mục</string>
+    <string name="text_1_gio" formatted="false">1 giờ</string>
+    <string name="text_da_doi_ten" formatted="false">Đã đổi tên</string>
+    <string name="text_moi_ngay" formatted="false">Mỗi ngày</string>
+    <string name="text_mo" formatted="false">Mở</string>
+    <string name="text_chi_tiet_deadline" formatted="false">Chi tiết Deadline</string>
+    <string name="text_nhiem_vu_moi" formatted="false">Nhiệm vụ mới...</string>
+    <string name="text_san_sang_cho_ngay_moi" formatted="false">Sẵn sàng cho ngày mới</string>
+    <string name="text_them_task" formatted="false">Thêm task</string>
+    <string name="text_cho_phep_man_hinh_bao_thuc_hien_khi_den_gi" formatted="false">Cho phép màn hình báo thức hiện khi đến giờ, kể cả lúc khóa máy.</string>
+    <string name="text_gio" formatted="false">giờ</string>
+    <string name="text_thu_ngay_dd_thang_mm_nam_yyyy" formatted="false">Thứ ..., ngày dd tháng MM năm yyyy</string>
+    <string name="text_ban_dinh_lam_gi" formatted="false">Bạn định làm gì?</string>
+    <string name="text_da_lam_moi_du_lieu_tren_thiet_bi" formatted="false">Đã làm mới dữ liệu trên thiết bị</string>
+    <string name="text_da_luu_ghi_chu" formatted="false">Đã lưu ghi chú</string>
+    <string name="text_dong_bo_du_lieu" formatted="false">Đồng bộ dữ liệu</string>
+    <string name="text_thu_muc_note_chinh" formatted="false">Thư mục Note chính</string>
+    <string name="text_chinh_sua_bao_thuc" formatted="false">Chỉnh sửa báo thức</string>
+    <string name="text_da_chon_tep_deadline" formatted="false">Đã chọn tệp Deadline</string>
+    <string name="text_bat_bao_thuc_toan_man_hinh" formatted="false">Bật báo thức toàn màn hình</string>
+    <string name="text_task_tu_ghi_chu_hang_ngay" formatted="false">Task từ ghi chú hằng ngày</string>
+    <string name="text_bao_thuc_lich_cong_viec" formatted="false">Báo thức Lịch công việc</string>
+    <string name="text_ten_ghi_chu" formatted="false">Tên ghi chú</string>
+    <string name="text_huy" formatted="false">Hủy</string>
+    <string name="text_kiem_tra_noi_dung_va_gio_ket_thuc" formatted="false">Kiểm tra nội dung và giờ kết thúc</string>
+    <string name="text_khong_tim_thay_ghi_chu" formatted="false">Không tìm thấy ghi chú</string>
+    <string name="text_da_xoa_nhiem_vu" formatted="false">Đã xóa nhiệm vụ</string>
+    <string name="text_5_phut" formatted="false">5 phút</string>
+    <string name="text_da_xoa" formatted="false">Đã xóa</string>
+    <string name="text_sua_markdown" formatted="false">Sửa Markdown</string>
+    <string name="text_chi_tinh_cong_viec_trong_ghi_chu_hang_ngay" formatted="false">Chỉ tính công việc trong ghi chú hằng ngày (Markdown), không tính sự kiện lịch. Lịch sử ngày đã qua được giữ cố định sau khi ghi nhận.</string>
+    <string name="text_da_bat_bao_thuc_lich" formatted="false">Đã bật báo thức lịch</string>
+    <string name="text_da_chon" formatted="false">Đã chọn</string>
+    <string name="text_truoc_15p" formatted="false">Trước 15p</string>
+    <string name="text_xem_truoc" formatted="false">Xem trước</string>
+    <string name="text_2_gio" formatted="false">2 giờ</string>
+    <string name="text_them_bao_thuc_moi" formatted="false">Thêm báo thức mới</string>
+    <string name="text_da_chon_tep_calendar" formatted="false">Đã chọn tệp Calendar</string>
+    <string name="text_dong_bo" formatted="false">Đồng bộ</string>
+    <string name="text_them_bao_thuc" formatted="false">Thêm báo thức</string>
+    <string name="text_ghi_chu_hang_ngay" formatted="false">Ghi chú hằng ngày</string>
+    <string name="text_ten_moi" formatted="false">Tên mới</string>
+    <string name="text_cong_viec_nay_duoc_lap_lai_hang_tuan_ban_m" formatted="false">Công việc này được lặp lại hàng tuần. Bạn muốn áp dụng thay đổi như thế nào?</string>
+    <string name="text_tuan_sau" formatted="false">Tuần sau</string>
+    <string name="text_chua_hoan_thanh" formatted="false">Chưa hoàn thành</string>
+    <string name="text_ngay_sau" formatted="false">Ngày sau</string>
+    <string name="text_da_cap_nhat_gio" formatted="false">Đã cập nhật giờ</string>
+    <string name="text_gio_se_duoc_luu_trong_file_markdown_cua_ng" formatted="false">Giờ sẽ được lưu trong file Markdown của ngày này.</string>
+    <string name="text_thu_bay" formatted="false">Thứ Bảy</string>
+    <string name="text_ket_noi_thu_muc_ghi_chu" formatted="false">Kết nối thư mục ghi chú</string>
+    <string name="text_da_hoan_thanh_tat_ca_cong_viec" formatted="false">Đã hoàn thành tất cả công việc</string>
+    <string name="text_soan_thao" formatted="false">Soạn thảo</string>
+    <string name="text_sang" formatted="false">Sáng</string>
+    <string name="text_chuyen_trang" formatted="false">Chuyển trang</string>
+    <string name="text_tuan_truoc" formatted="false">Tuần trước</string>
+    <string name="text_tep_lich_bieu_calendar_json" formatted="false">Tệp Lịch biểu (calendar.json)</string>
+    <string name="text_tuy_chon_nhiem_vu" formatted="false">Tùy chọn nhiệm vụ</string>
+    <string name="text_hoan_thanh" formatted="false">Hoàn thành</string>
+    <string name="text_soan_thao_markdown" formatted="false">Soạn thảo Markdown</string>
+    <string name="text_bao_thuc" formatted="false">Báo thức</string>
+    <string name="text_noi_dung_task" formatted="false">Nội dung task</string>
+    <string name="text_thong_bao" formatted="false">Thông báo</string>
+    <string name="text_da_xoa_task" formatted="false">Đã xóa task</string>
+    <string name="text_chua_cap_quyen_bo_nho" formatted="false">Chưa cấp quyền bộ nhớ</string>
+    <string name="text_chi_tiet_cong_viec" formatted="false">Chi tiết công việc</string>
+    <string name="text_loi_them_task" formatted="false">Lỗi thêm task</string>
+    <string name="text_vi_du_projecta" formatted="false">Ví dụ: ProjectA</string>
+    <string name="text_chu_nhat" formatted="false">Chủ Nhật</string>
+    <string name="text_da_xoa_su_kien" formatted="false">Đã xóa sự kiện</string>
+    <string name="text_thu_mot_ten_khac_hoac_xoa_bo_loc_tim_kiem" formatted="false">Thử một tên khác hoặc xóa bộ lọc tìm kiếm.</string>
+    <string name="text_can_cap_quyen_thong_bao_de_chuong_bao_thuc" formatted="false">Cần cấp quyền thông báo để chuông báo thức hoạt động</string>
+    <string name="text_bat_dau_nhac_truoc" formatted="false">Bắt đầu nhắc trước:</string>
+    <string name="text_lap_lai_cac_ngay" formatted="false">Lặp lại các ngày:</string>
+    <string name="text_15_phut" formatted="false">15 phút</string>
+    <string name="text_kieu_nhac_nho" formatted="false">Kiểu nhắc nhở:</string>
+    <string name="text_tuy_chinh" formatted="false">Tùy chỉnh</string>
+    <string name="text_so_phut_truoc_tuy_chon" formatted="false">Số phút trước (tùy chọn)</string>
+    <string name="text_ghi_chu_tuy_chon" formatted="false">Ghi chú (tùy chọn)</string>
+    <string name="text_da_chon_thu_muc_note" formatted="false">Đã chọn thư mục Note</string>
+    <string name="text_truoc_15_phut" formatted="false">Trước 15 phút</string>
+    <string name="text_bat_nhac_nho" formatted="false">Bật nhắc nhở</string>
+    <string name="text_da_xoa_bao_thuc" formatted="false">Đã xóa báo thức</string>
+    <string name="text_tieu_de" formatted="false">Tiêu đề</string>
+    <string name="text_mot_lan" formatted="false">Một lần</string>
+    <string name="text_doi_ten" formatted="false">Đổi tên</string>
+    <string name="text_tim_kiem_ghi_chu" formatted="false">Tìm kiếm ghi chú...</string>
+    <string name="text_thoi_gian_thuc_hien" formatted="false">Thời gian thực hiện:</string>
+    <string name="text_giao_dien" formatted="false">Giao diện</string>
+    <string name="text_bao_thuc_tu_lich_cong_viec" formatted="false">Báo thức từ Lịch công việc</string>
+    <string name="text_da_bat_bao_thuc" formatted="false">Đã bật báo thức</string>
+    <string name="text_loi_tao_file" formatted="false">Lỗi tạo file</string>
+    <string name="text_cham_de_tao_ghi_chu_dau_tien" formatted="false">Chạm + để tạo ghi chú đầu tiên.</string>
+    <string name="text_cong_viec_cua_ban" formatted="false">Công việc của bạn</string>
+    <string name="text_da_luu_cai_dat" formatted="false">Đã lưu cài đặt</string>
+    <string name="text_ngay_ket_thuc_phai_tu_ngay_bat_dau_tro_di" formatted="false">Ngày kết thúc phải từ ngày bắt đầu trở đi</string>
+    <string name="text_tep_deadline" formatted="false">Tệp Deadline</string>
+    <string name="text_mau_sac" formatted="false">Màu sắc</string>
+    <string name="text_chinh_sua_nhiem_vu" formatted="false">Chỉnh sửa nhiệm vụ</string>
+    <string name="text" formatted="false">⏰</string>
+    <string name="text_khong_co_cong_viec_trong_ngay_nay" formatted="false">Không có công việc trong ngày này</string>
+    <string name="text_them_cong_viec_ben_duoi_hoac_mo_trinh_soan" formatted="false">Thêm công việc bên dưới hoặc mở trình soạn thảo để bắt đầu.</string>
+    <string name="text_da_cap_nhat_bao_thuc" formatted="false">Đã cập nhật báo thức</string>
+    <string name="text_khoang_cach_giua_cac_lan_nhac" formatted="false">Khoảng cách giữa các lần nhắc</string>
+    <string name="text_bao_thuc_co_dinh" formatted="false">Báo thức cố định</string>
+    <string name="text_khong_the_tai_du_lieu_streak" formatted="false">Không thể tải dữ liệu streak</string>
+    <string name="text_da_tao_bao_thuc_moi" formatted="false">Đã tạo báo thức mới</string>
+    <string name="text_da_luu_thoi_gian_nhac_nho" formatted="false">Đã lưu thời gian &amp; nhắc nhở</string>
+    <string name="text_da_cap_nhat_su_kien" formatted="false">Đã cập nhật sự kiện</string>
+    <string name="text_3_ngay" formatted="false">3 ngày</string>
+    <string name="text_xoa_lich_nhac" formatted="false">Xóa lịch nhắc</string>
+    <string name="text_1_ngay" formatted="false">1 ngày</string>
+    <string name="text_ten_bao_thuc" formatted="false">Tên báo thức</string>
+    <string name="text_ghi_chu_mo_ta" formatted="false">Ghi chú / Mô tả</string>
+    <string name="text_xac_nhan_xoa" formatted="false">Xác nhận xóa?</string>
+    <string name="text_khong_mo_duoc_cai_dat_quyen" formatted="false">Không mở được cài đặt quyền</string>
+    <string name="text_lap_lai" formatted="false">Lặp lại</string>
+    <string name="text_chua_ro" formatted="false">Chưa rõ</string>
+    <string name="text_quay_lai" formatted="false">Quay lại</string>
+    <string name="text_thu_vien" formatted="false">Thư viện</string>
+    <string name="text_da_cap_nhat_gio_su_kien" formatted="false">Đã cập nhật giờ sự kiện</string>
+    <string name="text_ngay" formatted="false">ngày</string>
+    <string name="text_khong_luu_duoc_bao_thuc" formatted="false">Không lưu được báo thức</string>
+    <string name="text_da_cap_nhat_cong_viec" formatted="false">Đã cập nhật công việc</string>
+    <string name="text_khong_the_cap_nhat_nhiem_vu" formatted="false">Không thể cập nhật nhiệm vụ</string>
+    <string name="text_thang_sau" formatted="false">Tháng sau</string>
+    <string name="text_bat_dau" formatted="false">Bắt đầu</string>
+    <string name="text_chua_co_nhac_deadline_dang_bat" formatted="false">Chưa có nhắc deadline đang bật.</string>
+    <string name="text_da_them_su_kien" formatted="false">Đã thêm sự kiện</string>
+    <string name="text_cap_quyen_ngay" formatted="false">Cấp quyền ngay</string>
+    <string name="text_khong_the_xoa_nhiem_vu" formatted="false">Không thể xóa nhiệm vụ</string>
+    <string name="text_da_cap_nhat_nhiem_vu" formatted="false">Đã cập nhật nhiệm vụ</string>
+    <string name="text_tich_task" formatted="false">Tích task</string>
+    <string name="text_nen_task" formatted="false">Nền task</string>
+    <string name="text_da_chuyen_task_sang_hom_nay" formatted="false">Đã chuyển task sang hôm nay</string>
+    <string name="text_cac_moc_nhac" formatted="false">Các mốc nhắc</string>
+    <string name="text_ket_thuc" formatted="false">Kết thúc</string>
+    <string name="text_truoc_1h" formatted="false">Trước 1h</string>
+    <string name="text_da_them_cong_viec" formatted="false">Đã thêm công việc</string>
+    <string name="text_cho_phep_bao_dung_gio" formatted="false">Cho phép báo đúng giờ</string>
+    <string name="text_thu_tu" formatted="false">Thứ Tư</string>
+    <string name="text_da_chon_thu_muc_daily" formatted="false">Đã chọn thư mục Daily</string>
+    <string name="text_trang_ghi_chu_con_trong" formatted="false">Trang ghi chú còn trống</string>
+    <string name="text_lap_lai_hang_tuan" formatted="false">Lặp lại hàng tuần</string>
+    <string name="text_ban_co_the_cap_quyen_ngay_hoac_tiep_tuc_th" formatted="false">Bạn có thể cấp quyền ngay hoặc tiếp tục thiết lập sau trong Cài đặt.</string>
+    <string name="text_chon_che_do_sang_toi_hoac_theo_thiet_bi" formatted="false">Chọn chế độ sáng, tối hoặc theo thiết bị</string>
+    <string name="text_chuoi_hoan_thanh" formatted="false">Chuỗi hoàn thành</string>
+    <string name="text_luu" formatted="false">Lưu</string>
+    <string name="text_chon_ngay" formatted="false">Chọn ngày</string>
+    <string name="text_da_xoa_cong_viec" formatted="false">Đã xóa công việc</string>
+    <string name="text_bat_cac_quyen_duoi_day_de_chuong_van_keu_k" formatted="false">Bật các quyền dưới đây để chuông vẫn kêu khi màn hình tắt hoặc ứng dụng đang đóng.</string>
+    <string name="text_vi_du_kehoachtuan" formatted="false">Ví dụ: KeHoachTuan</string>
+    <string name="text_can_quyen_all_files_access_de_dong_bo_file" formatted="false">Cần quyền All Files Access để đồng bộ file ngoài ứng dụng.</string>
+    <string name="text_ap_dung_cho_toan_bo_cac_lan_lap_lai_sau_na" formatted="false">Áp dụng cho toàn bộ các lần lặp lại sau này</string>
+    <string name="text_cap_quyen" formatted="false">Cấp quyền</string>
+    <string name="text_xoa" formatted="false">Xóa</string>
+    <string name="text_ngay_truoc" formatted="false">Ngày trước</string>
+    <string name="text_thu_nam" formatted="false">Thứ Năm</string>
+    <string name="text_tao_ghi_chu_moi" formatted="false">Tạo ghi chú mới</string>
+    <string name="text_duong_dan_syncthing" formatted="false">Đường dẫn &amp; Syncthing</string>
+    <string name="text_thu_hai" formatted="false">Thứ Hai</string>
+    <string name="text_lap_lai_cong_viec" formatted="false">Lặp lại công việc</string>
+    <string name="text_da_hoan_thanh" formatted="false">Đã hoàn thành</string>
+    <string name="text_luu_bao_thuc" formatted="false">Lưu báo thức</string>
+    <string name="text_thu_gon" formatted="false">Thu gọn</string>
+    <string name="text_danh_sach" formatted="false">Danh sách</string>
+    <string name="text_da_dat_lai_duong_dan_mac_dinh" formatted="false">Đã đặt lại đường dẫn mặc định</string>
+    <string name="text_30_phut" formatted="false">30 phút</string>
+    <string name="text_chinh_sua" formatted="false">Chỉnh sửa</string>
+    <string name="text_thu_sau" formatted="false">Thứ Sáu</string>
+    <string name="text_loi_doi_ten" formatted="false">Lỗi đổi tên</string>
+    <string name="text_khong_the_tao_thu_muc" formatted="false">Không thể tạo thư mục</string>
+    <string name="text_chua_co_bao_thuc_co_dinh" formatted="false">Chưa có báo thức cố định</string>
+    <string name="text_them_su_kien" formatted="false">Thêm sự kiện</string>
+    <string name="text_loi_luu_ghi_chu" formatted="false">Lỗi lưu ghi chú</string>
+    <string name="text_chon_tep" formatted="false">Chọn tệp</string>
+    <string name="text_keo_de_doi_gio" formatted="false">Kéo để đổi giờ</string>
+    <string name="text_2" formatted="false">  ·  </string>
+    <string name="text_truoc_30_phut" formatted="false">Trước 30 phút</string>
+    <string name="text_khong_the_cap_nhat_gio" formatted="false">Không thể cập nhật giờ</string>
+    <string name="text_toi" formatted="false">Tối</string>
+    <string name="text_khong_the_xoa_task" formatted="false">Không thể xóa task</string>
+    <string name="text_da_xoa_lich_nhac_deadline" formatted="false">Đã xóa lịch nhắc deadline</string>
+    <string name="text_truoc_5p" formatted="false">Trước 5p</string>
+    <string name="text_noi_dung_chi_tiet_hien_thi_khi_nhac" formatted="false">Nội dung chi tiết hiển thị khi nhắc...</string>
+    <string name="text_cham_de_them_cong_viec_hoac_lich_hen_cho_n" formatted="false">Chạm + để thêm công việc hoặc lịch hẹn cho ngày này.</string>
+    <string name="text_khong_co_su_kien" formatted="false">Không có sự kiện</string>
+    <string name="text_vi_du_day_tap_the_duc_uong_thuoc" formatted="false">Ví dụ: Dậy tập thể dục, Uống thuốc...</string>
+    <string name="text_truoc_5_phut" formatted="false">Trước 5 phút</string>
+    <string name="text_thu_vien_ghi_chu" formatted="false">Thư viện ghi chú</string>
+    <string name="text_0_phut" formatted="false">0 phút</string>
+    <string name="text_so_phut_giua_cac_lan_nhac" formatted="false">Số phút giữa các lần nhắc</string>
+    <string name="text_dong" formatted="false">Đóng</string>
+    <string name="text_khong_gioi_han" formatted="false">Không giới hạn</string>
+    <string name="text_mac_dinh" formatted="false">Mặc định</string>
+    <string name="text_thoi_han_lap" formatted="false">Thời hạn lặp</string>
+    <string name="text_xoa_tim_kiem" formatted="false">Xóa tìm kiếm</string>
+    <string name="text_he_thong" formatted="false">Hệ thống</string>
+    <string name="text_da_cap_nhat_task" formatted="false">Đã cập nhật task</string>
+    <string name="text_tat_bao_thuc" formatted="false">Tắt báo thức</string>
+    <string name="text_truoc_1_gio" formatted="false">Trước 1 giờ</string>
+    <string name="text_da_tat_bao_thuc" formatted="false">Đã tắt báo thức</string>
+    <string name="text_tuy_chon" formatted="false">Tùy chọn</string>
+    <string name="text_them_cong_viec" formatted="false">Thêm công việc</string>
+    <string name="text_phut" formatted="false">phút</string>
+    <string name="text_gio_ket_thuc_phai_sau_gio_bat_dau" formatted="false">Giờ kết thúc phải sau giờ bắt đầu</string>
+    <string name="text_da_tat_bao_thuc_lich" formatted="false">Đã tắt báo thức lịch</string>
+    <string name="text_mo_tim_kiem_va_sap_xep_ghi_chu" formatted="false">Mở, tìm kiếm và sắp xếp ghi chú</string>
+    <string name="text_thu_ba" formatted="false">Thứ Ba</string>
+    <string name="text_san_sang_cho_lich_nhac_cua_ban" formatted="false">Sẵn sàng cho lịch nhắc của bạn</string>
+    <string name="text_can_hoan_tat_quyen_bao_thuc" formatted="false">Cần hoàn tất quyền báo thức</string>
+    <string name="text_thu_muc_trong" formatted="false">Thư mục trống</string>
+    <string name="text_da_tao_thu_muc" formatted="false">Đã tạo thư mục</string>
+    <string name="text_dung_gio" formatted="false">Đúng giờ</string>
+    <string name="text_loi_xoa" formatted="false">Lỗi xóa</string>
+    <string name="text_doc_lai_cac_tep_tren_thiet_bi_va_cap_nhat" formatted="false">Đọc lại các tệp trên thiết bị và cập nhật lịch, báo thức, widget.</string>
+    <string name="text_mot_ngay_con_trong" formatted="false">Một ngày còn trống</string>
+    <string name="text_mo_deadline" formatted="false">Mở Deadline</string>
+    <string name="text_them_moc_nhac" formatted="false">Thêm mốc nhắc</string>
+    <string name="text_nhac_deadline" formatted="false">Nhắc deadline</string>
+    <string name="text_markdown_tray_co_toan_quyen_doc_ghi_du_lie" formatted="false">Markdown Tray có toàn quyền đọc/ghi dữ liệu Syncthing.</string>
+    <string name="text_nhan_de_them_bao_thuc_co_dinh" formatted="false">Nhấn + để thêm báo thức cố định.</string>
+    <string name="text_tao" formatted="false">Tạo</string>
+    <string name="text_chuoi_hien_tai" formatted="false">Chuỗi hiện tại</string>
+    <string name="text_khong_the_cap_nhat_task" formatted="false">Không thể cập nhật task</string>
+    <string name="text_cho_phep_markdown_tray_doc_ghi_va_dong_bo" formatted="false">Cho phép Markdown Tray đọc, ghi và đồng bộ Markdown, lịch và báo thức với thư mục Syncthing trên thiết bị.</string>
+    <string name="text_thoi_gian_nhac_nho" formatted="false">Thời gian &amp; Nhắc nhở</string>
+    <string name="text_tat_ca" formatted="false">Tất cả</string>
+    <string name="text_viec_can_hoan_thanh" formatted="false">Việc cần hoàn thành</string>
+    <string name="text_mau_task" formatted="false">Màu task</string>
+    <string name="text_tao_thu_muc" formatted="false">Tạo thư mục</string>
+    <string name="text_bat_thong_bao" formatted="false">Bật thông báo</string>
+    <string name="text_den_ngay" formatted="false">Đến ngày</string>
+    <string name="text_de_sau" formatted="false">Để sau</string>
+    <string name="text_khong_tieu_de" formatted="false">Không tiêu đề</string>
+    <string name="text_thu_hai_thu_sau" formatted="false">Thứ Hai - Thứ Sáu</string>
+    <string name="streak_days_count">%1$d ngày</string>
+    <string name="streak_today_progress">Hôm nay · %1$d/%2$d công việc</string>
+    <string name="streak_longest">Dài nhất: %1$d ngày</string>
+    <string name="streak_fully_completed">Ngày trọn vẹn: %1$d</string>
+    <string name="alarm_today_date">Hôm nay · %1$s</string>
+    <string name="alarm_tomorrow_date">Ngày mai · %1$s</string>
+    <string name="alarm_yesterday_date">Hôm qua · %1$s</string>
+    <string name="alarm_weekday_date">%1$s · %2$s</string>
+    <string name="alarm_managed_count">%1$d lịch nhắc đang được quản lý</string>
+    <string name="alarm_active_count">%1$d báo thức đang bật</string>
+    <string name="alarm_category_counts">%1$d cố định · %2$d từ lịch · %3$d deadline</string>
+    <string name="alarm_time_content_description">Báo thức %1$s</string>
+    <string name="event_content_description">Báo thức %1$s</string>
+    <string name="calendar_month_year">Tháng %1$d, %2$d</string>
+    <string name="calendar_date_content_description">%1$s%2$s%3$s</string>
+    <string name="calendar_today_suffix">, hôm nay</string>
+    <string name="calendar_has_events_suffix">, có lịch hẹn</string>
+    <string name="calendar_from_time">Từ %1$s</string>
+    <string name="calendar_to_time">Đến %1$s</string>
+    <string name="calendar_color_content_description">Màu %1$s</string>
+    <string name="calendar_repeat_end_date">Ngày kết thúc: %1$s</string>
+    <string name="today_overdue_count">Tồn đọng (%1$d)</string>
+    <string name="task_delete_confirmation">"%1$s" sẽ bị xóa khỏi file.</string>
+    <string name="folder_delete_confirmation">Bạn có chắc muốn xóa "%1$s"? Toàn bộ dữ liệu sẽ bị xóa khỏi bộ nhớ thiết bị.</string>
+    <string name="reminder_lead_time_custom">Thời gian nhắc trước (%1$s)</string>
+    <string name="reminder_deadline_limit">Không được vượt quá thời gian deadline (tối đa %1$s).</string>
+    <string name="reminder_every_minutes">Mỗi %1$d phút</string>
+    <string name="reminder_once_summary">Nhắc một lần, bắt đầu %1$s.</string>
+    <string name="reminder_repeating_summary">Bắt đầu trước %1$s, nhắc mỗi %2$s; dừng khi đến giờ.</string>
+    <string name="alarm_interval_every"> · mỗi %1$d phút</string>
+    <string name="alarm_lead_label"> · Trước %1$dp</string>
+    <string name="alarm_due_repeat_label"> · Đến giờ (mỗi %1$dp)</string>
+    <string name="alarm_repeat_count_label"> · %1$d lần / %2$dp</string>
+    <string name="alarm_repeat_summary">%1$s · %2$s%3$s%4$s</string>
+    <string name="alarm_event_time_date">%1$s  •  %2$s</string>
+    <string name="alarm_type_and_lead">%1$s · %2$s</string>
+    <string name="alarm_lead_minutes">Trước %1$d phút</string>
+    <string name="deadline_execute_time">Thực hiện: %1$s %2$s</string>
+    <string name="deadline_alarm_reminder">%1$s · %2$s</string>
+    <string name="calendar_today_badge">H.NAY</string>
+    <string name="duration_days">%1$d ngày</string>
+    <string name="duration_hours">%1$d giờ</string>
+    <string name="duration_minutes">%1$d phút</string>
+    <string name="alarm_channel_name">Chuông Báo thức</string>
+    <string name="notification_channel_name">Nhắc nhở công việc</string>
+    <string name="alarm_channel_description">Kênh phát chuông báo thức toàn màn hình và nhắc nhở công việc</string>
+    <string name="notification_channel_description">Thông báo nhắc nhở deadline và báo thức</string>
+    <string name="alarm_default_title">Báo thức</string>
+    <string name="calendar_default_title">Lịch biểu</string>
+    <string name="alarm_lead_suffix"> (Nhắc trước %1$dp)</string>
+    <string name="calendar_lead_suffix"> (Trước %1$d phút)</string>
+    <string name="alarm_deadline_title">[Deadline] %1$s</string>
+    <string name="alarm_deadline_note">Hạn: %1$s</string>
+    <string name="alarm_attempt_suffix"> (Lần %1$d/%2$d)</string>
+    <string name="alarm_fallback_notification">Nhắc nhở công việc!</string>
+    <string name="alarm_fallback_ring">Đến giờ hẹn báo thức!</string>
+    <string name="alarm_action_dismiss">TẮT BÁO THỨC</string>
+    <string name="alarm_action_snooze">BÁO LẠI (5p)</string>
+    <string name="alarm_snooze_suffix">%1$s (Báo lại)</string>
+    <string name="alarm_service_channel">Trạng thái chuông báo thức</string>
+    <string name="alarm_service_channel_description">Trạng thái của chuông đang phát</string>
+    <string name="alarm_service_title">Đang phát chuông báo thức</string>
+    <string name="alarm_service_text">Mở Markdown Tray để tắt hoặc báo lại</string>
+    <string name="widget_today_title">Note hôm nay</string>
+    <string name="widget_today_done">Mọi việc hôm nay đã xong ✨</string>
+    <string name="widget_today_remaining">Còn %1$d/%2$d việc cần làm</string>
+    <string name="widget_unnamed_task">Công việc không có tên</string>
+    <string name="widget_today_empty">Chưa có công việc hôm nay</string>
+    <string name="widget_calendar_title">Lịch hôm nay</string>
+    <string name="widget_calendar_count">%1$d sự kiện trong ngày</string>
+    <string name="widget_unnamed_event">Sự kiện không có tên</string>
+    <string name="widget_calendar_empty">Hôm nay chưa có sự kiện</string>
+    <string name="widget_deadline_done">Mọi hạn chót đã hoàn tất ✨</string>
+    <string name="widget_deadline_remaining">Còn %1$d/%2$d hạn chót</string>
+    <string name="widget_unnamed_deadline">Hạn chót không có tên</string>
+    <string name="widget_deadline_empty">Chưa có hạn chót nào</string>
+    <string name="widget_alarm_title">Báo thức</string>
+    <string name="widget_unnamed_alarm">Báo thức</string>
+    <string name="widget_alarm_count">%1$d/%2$d báo thức đang bật</string>
+    <string name="widget_alarm_enabled">Bật</string>
+    <string name="widget_alarm_disabled">Tắt</string>
+    <string name="widget_alarm_empty">Chưa có báo thức nào</string>
+    <string name="widget_alarm_row">%1$s · %2$s</string>
+    <string name="today_date_heading">%1$s, ngày %2$d tháng %3$d năm %4$d</string>
+    <string name="calendar_day_date_heading">%1$s, %2$d tháng %3$d</string>
+    <string name="calendar_selected_date">Ngày: %1$s</string>
+    <string name="calendar_repeat_start_date">Bắt đầu lặp: %1$s</string>
+    <string name="markdown_task_progress">%1$d/%2$d hoàn thành · %3$d còn lại</string>
+    <string name="notes_count_items">%1$d mục</string>
+    <string name="reminder_type_and_time">%1$s · %2$s</string>
+    <string name="reminder_at_time">Đúng giờ</string>
+    <string name="reminder_before_minutes">Trước %1$d phút</string>
+    <string name="reminder_minutes_count">%1$d phút</string>
+    <string name="alarm_inactive_suffix"> · không hoạt động</string>
+    <string name="alarm_notification_title">🔔 %1$s%2$s</string>
+    <string name="alarm_fullscreen_title">⏰ %1$s%2$s</string>
+    <string name="alarm_calendar_prefix">[Lịch] %1$s%2$s</string>
+    <string name="alarm_deadline_prefix">[Deadline] %1$s</string>
+    <string name="alarm_deadline_time_note">Hạn: %1$s</string>
+    <string name="new_note_template"># %1$s\n\n- [ ] Nhiệm vụ đầu tiên\n</string>
+    <string name="today_file_template"># %1$s
+
+- [ ] Ghi chú công việc hôm nay
+</string>
+    <string name="deadline_file_template"># Deadlines
+
+- [ ] Nhiệm vụ quan trọng
+</string>
+    <string name="sync_missing_file">Chưa có file (chờ Syncthing)</string>
+    <string name="sync_not_created">Chưa tạo</string>
+    <string name="sync_just_now">Vừa xong</string>
+    <string name="sync_about_one_minute">Khoảng 1 phút trước</string>
+    <string name="sync_minutes_ago">%1$d phút trước</string>
+    <string name="sync_hours_ago">%1$d giờ trước</string>
+    <string name="sync_status">Đã đồng bộ (%1$s lúc %2$s • %3$s)</string>
+    <string name="tab_deadline">Deadline</string>
 </resources>

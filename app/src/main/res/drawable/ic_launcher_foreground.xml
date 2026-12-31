@@ -13,7 +13,7 @@
 
     <!-- Center V fold of M -->
     <path
-        android:fillColor="#CCFBF1"
+        android:fillColor="#CAD77E"
         android:pathData="M37,38 L54,55 L71,38 A3,3 0 0,1 75,41 L56.5,60.5 A3,3 0 0,1 51.5,60.5 L33,41 A3,3 0 0,1 37,38 Z" />
 
     <!-- Right vertical bar of M -->
@@ -24,7 +24,7 @@
     <!-- Modern Checkmark Badge at bottom-right corner -->
     <!-- Badge Background Circle -->
     <path
-        android:fillColor="#0D9488"
+        android:fillColor="#CAD77E"
         android:pathData="M66,66 A9,9 0 1,0 66,84 A9,9 0 1,0 66,66 Z" />
 
     <!-- White Checkmark -->

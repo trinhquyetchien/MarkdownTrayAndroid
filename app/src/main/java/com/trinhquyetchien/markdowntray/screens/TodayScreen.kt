@@ -1,5 +1,8 @@
 package com.trinhquyetchien.markdowntray.screens
 
+import com.trinhquyetchien.markdowntray.R
+
+import androidx.compose.ui.res.stringResource
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -72,36 +75,36 @@ fun TodayScreen(
 
     val isViewingToday = uiState.selectedDateStr == uiState.todayDateStr
 
-    // Định dạng đầy đủ: "Thứ ..., ngày dd tháng MM năm yyyy"
+    // Định dạng đầy đủ: stringResource(R.string.text_thu_ngay_dd_thang_mm_nam_yyyy)
     val fullDateTitle = remember(uiState.selectedCalendar.time) {
         val cal = uiState.selectedCalendar
         val dayOfWeek = when (cal.get(java.util.Calendar.DAY_OF_WEEK)) {
-            java.util.Calendar.MONDAY -> "Thứ Hai"
-            java.util.Calendar.TUESDAY -> "Thứ Ba"
-            java.util.Calendar.WEDNESDAY -> "Thứ Tư"
-            java.util.Calendar.THURSDAY -> "Thứ Năm"
-            java.util.Calendar.FRIDAY -> "Thứ Sáu"
-            java.util.Calendar.SATURDAY -> "Thứ Bảy"
-            java.util.Calendar.SUNDAY -> "Chủ Nhật"
+            java.util.Calendar.MONDAY -> context.getString(R.string.text_thu_hai)
+            java.util.Calendar.TUESDAY -> context.getString(R.string.text_thu_ba)
+            java.util.Calendar.WEDNESDAY -> context.getString(R.string.text_thu_tu)
+            java.util.Calendar.THURSDAY -> context.getString(R.string.text_thu_nam)
+            java.util.Calendar.FRIDAY -> context.getString(R.string.text_thu_sau)
+            java.util.Calendar.SATURDAY -> context.getString(R.string.text_thu_bay)
+            java.util.Calendar.SUNDAY -> context.getString(R.string.text_chu_nhat)
             else -> ""
         }
         val day = cal.get(java.util.Calendar.DAY_OF_MONTH)
         val month = cal.get(java.util.Calendar.MONTH) + 1
         val year = cal.get(java.util.Calendar.YEAR)
-        "$dayOfWeek, ngày $day tháng $month năm $year"
+        context.getString(R.string.today_date_heading, dayOfWeek, day, month, year)
     }
 
     Column(modifier = modifier.fillMaxSize()) {
         TrayTopBar(
             title = {
-                Text(if (isViewingToday) "Hôm nay" else "Ghi chú hằng ngày",
+                Text(if (isViewingToday) stringResource(R.string.text_hom_nay) else stringResource(R.string.text_ghi_chu_hang_ngay),
                     style = MaterialTheme.typography.headlineMedium)
             },
             actions = {
                 IconButton(onClick = onOpenStreak) {
                     Icon(
                         imageVector = Icons.Rounded.Whatshot,
-                        contentDescription = "Chuỗi hoàn thành",
+                        contentDescription = stringResource(R.string.text_chuoi_hoan_thanh),
                         tint = MaterialTheme.colorScheme.tertiary
                     )
                 }
@@ -109,7 +112,7 @@ fun TodayScreen(
                 IconButton(onClick = { viewModel.selectPreviousDay() }) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Ngày trước",
+                        contentDescription = stringResource(R.string.text_ngay_truoc),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -119,7 +122,7 @@ fun TodayScreen(
                     IconButton(onClick = { viewModel.selectToday() }) {
                         Icon(
                             imageVector = Icons.Rounded.CalendarToday,
-                            contentDescription = "Hôm nay",
+                            contentDescription = stringResource(R.string.text_hom_nay),
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }
@@ -129,7 +132,7 @@ fun TodayScreen(
                 IconButton(onClick = { viewModel.selectNextDay() }) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                        contentDescription = "Ngày sau",
+                        contentDescription = stringResource(R.string.text_ngay_sau),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -155,52 +158,52 @@ fun TodayScreen(
                 onMoveToToday = { task ->
                     val success = viewModel.moveOverdueTaskToToday(task)
                     if (success) {
-                        Toast.makeText(context, "Đã chuyển task sang hôm nay", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.text_da_chuyen_task_sang_hom_nay), Toast.LENGTH_SHORT).show()
                     }
                 }
             )
         }
 
         MarkdownViewer(
-            title = "Công việc của bạn",
+            title = stringResource(R.string.text_cong_viec_cua_ban),
             rawContent = uiState.rawContent,
             syncInfo = uiState.syncInfo,
             onToggleTask = { lineIndex, isChecked ->
                 val success = viewModel.toggleTask(lineIndex, isChecked)
                 if (!success) {
-                    Toast.makeText(context, "Không thể cập nhật task", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.text_khong_the_cap_nhat_task), Toast.LENGTH_SHORT).show()
                 }
             },
             onAddTask = { taskText ->
                 val success = viewModel.addTask(taskText)
                 if (success) {
-                    Toast.makeText(context, "Đã thêm công việc", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.text_da_them_cong_viec), Toast.LENGTH_SHORT).show()
                 } else {
-                    Toast.makeText(context, "Lỗi thêm task", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.text_loi_them_task), Toast.LENGTH_SHORT).show()
                 }
             },
             onSaveRawContent = { newContent ->
                 val success = viewModel.saveRawContent(newContent)
                 if (success) {
-                    Toast.makeText(context, "Đã lưu ghi chú", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.text_da_luu_ghi_chu), Toast.LENGTH_SHORT).show()
                 } else {
-                    Toast.makeText(context, "Lỗi lưu ghi chú", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.text_loi_luu_ghi_chu), Toast.LENGTH_SHORT).show()
                 }
             },
             onDeleteTask = { lineIndex ->
                 val success = viewModel.deleteTask(lineIndex)
                 if (success) {
-                    Toast.makeText(context, "Đã xóa nhiệm vụ", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.text_da_xoa_nhiem_vu), Toast.LENGTH_SHORT).show()
                 } else {
-                    Toast.makeText(context, "Không thể xóa nhiệm vụ", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.text_khong_the_xoa_nhiem_vu), Toast.LENGTH_SHORT).show()
                 }
             },
             onUpdateTaskText = { lineIndex, newText ->
                 val success = viewModel.updateTaskText(lineIndex, newText)
                 if (success) {
-                    Toast.makeText(context, "Đã cập nhật nhiệm vụ", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.text_da_cap_nhat_nhiem_vu), Toast.LENGTH_SHORT).show()
                 } else {
-                    Toast.makeText(context, "Không thể cập nhật nhiệm vụ", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.text_khong_the_cap_nhat_nhiem_vu), Toast.LENGTH_SHORT).show()
                 }
             },
             modifier = Modifier.weight(1f)
@@ -249,7 +252,7 @@ private fun OverdueTasksHeader(
                     }
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = "Tồn đọng (${tasks.size})",
+                        text = stringResource(R.string.today_overdue_count, tasks.size),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -320,7 +323,7 @@ private fun OverdueTasksHeader(
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                        contentDescription = "Chuyển sang hôm nay",
+                                        contentDescription = stringResource(R.string.text_chuyen_sang_hom_nay),
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(TraySpace.lg)
                                     )
