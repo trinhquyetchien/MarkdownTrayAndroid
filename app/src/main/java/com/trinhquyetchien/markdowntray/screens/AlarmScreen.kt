@@ -99,7 +99,6 @@ import com.trinhquyetchien.markdowntray.data.ReminderType
 import com.trinhquyetchien.markdowntray.data.StandaloneAlarm
 import com.trinhquyetchien.markdowntray.data.StorageManager
 import com.trinhquyetchien.markdowntray.ui.components.ReminderSettingsSection
-import com.trinhquyetchien.markdowntray.ui.components.MultiReminderEditor
 import com.trinhquyetchien.markdowntray.ui.components.TrayDialog
 import com.trinhquyetchien.markdowntray.ui.components.TrayEmptyState
 import com.trinhquyetchien.markdowntray.ui.components.TrayTopBar

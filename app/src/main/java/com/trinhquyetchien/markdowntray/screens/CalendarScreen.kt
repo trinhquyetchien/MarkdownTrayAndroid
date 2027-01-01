@@ -121,7 +121,7 @@ import com.trinhquyetchien.markdowntray.data.DailyTaskReminder
 import com.trinhquyetchien.markdowntray.data.ReminderRule
 import com.trinhquyetchien.markdowntray.data.ReminderType
 import com.trinhquyetchien.markdowntray.data.StorageManager
-import com.trinhquyetchien.markdowntray.ui.components.MultiReminderEditor
+import com.trinhquyetchien.markdowntray.ui.components.TaskReminderSection
 import com.trinhquyetchien.markdowntray.ui.components.TrayChoice
 import com.trinhquyetchien.markdowntray.ui.components.TrayDialog
 import com.trinhquyetchien.markdowntray.ui.components.TrayEmptyState
@@ -607,7 +607,9 @@ private fun computeCollisionLayout(occurrences: List<CalendarOccurrence>): List<
         val s = occ.startHour * 60 + occ.startMinute
         val e = (occ.endHour * 60 + occ.endMinute).let { if (it <= s) s + 30 else it }
         TempItem(occ, s, e)
-    }.sortedWith(compareBy({ it.startMin }, { it.endMin }))
+    }.sortedWith(compareBy({ it.startMin }, { it.endMin }, { it.occ.event.id }))
+
+    fun itemKey(item: TempItem): String = "${item.occ.event.id}@${item.occ.occurrenceDate}"
 
     // Thuật toán gán cột (interval coloring)
     val columns = mutableListOf<MutableList<TempItem>>()
@@ -619,13 +621,13 @@ private fun computeCollisionLayout(occurrences: List<CalendarOccurrence>): List<
             val col = columns[colIdx]
             if (col.last().endMin <= item.startMin) {
                 col.add(item)
-                assignedColumn[item.occ.event.id] = colIdx
+                assignedColumn[itemKey(item)] = colIdx
                 placed = true
                 break
             }
         }
         if (!placed) {
-            assignedColumn[item.occ.event.id] = columns.size
+            assignedColumn[itemKey(item)] = columns.size
             columns.add(mutableListOf(item))
         }
     }
@@ -654,17 +656,17 @@ private fun computeCollisionLayout(occurrences: List<CalendarOccurrence>): List<
 
     val totalColumnsMap = mutableMapOf<String, Int>()
     for (cluster in clusters) {
-        val maxCol = cluster.maxOf { assignedColumn[it.occ.event.id] ?: 0 } + 1
+        val maxCol = cluster.maxOf { assignedColumn[itemKey(it)] ?: 0 } + 1
         for (it in cluster) {
-            totalColumnsMap[it.occ.event.id] = maxCol
+            totalColumnsMap[itemKey(it)] = maxCol
         }
     }
 
     return items.map { item ->
         OccurrenceLayout(
             occurrence = item.occ,
-            columnIndex = assignedColumn[item.occ.event.id] ?: 0,
-            totalColumns = totalColumnsMap[item.occ.event.id] ?: 1
+            columnIndex = assignedColumn[itemKey(item)] ?: 0,
+            totalColumns = totalColumnsMap[itemKey(item)] ?: 1
         )
     }
 }
@@ -831,20 +833,22 @@ private fun DraggableTimelineView(
             val totalAvailableWidth = maxWidth
 
             layouts.forEach { layout ->
-                val totalCols = layout.totalColumns
-                val colIdx = layout.columnIndex
-                val colWidth = totalAvailableWidth / totalCols
+                androidx.compose.runtime.key(layout.occurrence.event.id, layout.occurrence.occurrenceDate) {
+                    val totalCols = layout.totalColumns
+                    val colIdx = layout.columnIndex
+                    val colWidth = totalAvailableWidth / totalCols
 
-                DraggableEventBlock(
-                    occurrence = layout.occurrence,
-                    hourHeightPx = hourHeightPx,
-                    offsetX = colWidth * colIdx,
-                    itemWidth = colWidth - TraySpace.xs,
-                    onClick = { onOccurrenceClick(layout.occurrence) },
-                    onDragCommit = { startH, startM, endH, endM ->
-                        onOccurrenceTimeChanged(layout.occurrence, startH, startM, endH, endM)
-                    }
-                )
+                    DraggableEventBlock(
+                        occurrence = layout.occurrence,
+                        hourHeightPx = hourHeightPx,
+                        offsetX = colWidth * colIdx,
+                        itemWidth = colWidth - TraySpace.xs,
+                        onClick = { onOccurrenceClick(layout.occurrence) },
+                        onDragCommit = { startH, startM, endH, endM ->
+                            onOccurrenceTimeChanged(layout.occurrence, startH, startM, endH, endM)
+                        }
+                    )
+                }
             }
         }
 
@@ -1298,6 +1302,19 @@ private fun DailyTaskTimeDialog(
     var start by remember(event.id) { mutableStateOf(event.start.substring(11, 16)) }
     var end by remember(event.id) { mutableStateOf(event.end.substring(11, 16)) }
     var rules by remember(event.id) { mutableStateOf(initialRules) }
+    var reminderMode by remember(event.id) {
+        mutableStateOf(
+            when {
+                initialRules.any { it.type == ReminderType.ALARM } -> "ALARM"
+                initialRules.any { it.type == ReminderType.NOTIFICATION } -> "NOTIFICATION"
+                else -> "NONE"
+            }
+        )
+    }
+    var alarmLeadMinutes by remember(event.id) {
+        mutableIntStateOf((initialRules.firstOrNull { it.type == ReminderType.ALARM }?.leadMinutes ?: 0).coerceIn(0, 60))
+    }
+    var notificationCount by remember(event.id) { mutableIntStateOf(1) }
     val repeatDays = remember(event.id) { mutableStateListOf<Int>().apply { addAll(initialRepeatDays) } }
 
     AlertDialog(
@@ -1336,7 +1353,14 @@ private fun DailyTaskTimeDialog(
                         )
                     }
                 }
-                MultiReminderEditor(rules, { rules = it })
+                TaskReminderSection(
+                    mode = reminderMode,
+                    onModeChange = { reminderMode = it },
+                    alarmLeadMinutes = alarmLeadMinutes,
+                    onAlarmLeadMinutesChange = { alarmLeadMinutes = it.coerceIn(0, 60) },
+                    notificationCount = notificationCount,
+                    onNotificationCountChange = { notificationCount = it.coerceIn(1, 20) }
+                )
             }
         },
         confirmButton = {
@@ -1344,11 +1368,16 @@ private fun DailyTaskTimeDialog(
                 if (title.isBlank() || end <= start) {
                     Toast.makeText(context, context.getString(R.string.text_kiem_tra_noi_dung_va_gio_ket_thuc), Toast.LENGTH_SHORT).show()
                 } else {
+                    val finalRules = when (reminderMode) {
+                        "ALARM" -> listOf(ReminderRule(ReminderType.ALARM, alarmLeadMinutes.coerceIn(0, 60)))
+                        "NOTIFICATION" -> listOf(ReminderRule(ReminderType.NOTIFICATION, 0))
+                        else -> emptyList()
+                    }
                     onSave(event.copy(
                         title = title.trim(),
                         start = event.start.take(11) + start + ":00",
                         end = event.end.take(11) + end + ":00"
-                    ), rules, repeatDays.toList())
+                    ), finalRules, repeatDays.toList())
                 }
             }) { Text(stringResource(R.string.text_luu)) }
         },
@@ -2022,8 +2051,8 @@ private fun ThreeDayTimelineView(
                                                 dragOffsetY += dragAmount.y
                                             },
                                             onDragEnd = {
-                                                val deltaMins = snapQuarterHour(dragOffsetY / hourHeightPx * 60f)
-                                                val newStart = (startMins + deltaMins).coerceIn(0, 1440 - durationMins)
+                                                val rawTargetMin = startMins + (dragOffsetY / hourHeightPx * 60f)
+                                                val newStart = snapQuarterHour(rawTargetMin).coerceIn(0, (1440 - durationMins).coerceAtLeast(0))
                                                 val newEnd = (newStart + durationMins).coerceAtMost(1439)
                                                 val dayShift = kotlin.math.round(dragOffsetX / columnWidthPx).toInt()
                                                 val targetIdx = (dayIndex + dayShift).coerceIn(0, days.lastIndex)

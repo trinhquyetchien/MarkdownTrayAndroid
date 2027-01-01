@@ -55,7 +55,8 @@ import com.trinhquyetchien.markdowntray.data.DeadlineReminderConfig
 import com.trinhquyetchien.markdowntray.data.MarkdownNode
 import com.trinhquyetchien.markdowntray.data.ReminderType
 import com.trinhquyetchien.markdowntray.data.StorageManager
-import com.trinhquyetchien.markdowntray.ui.components.MultiReminderEditor
+import com.trinhquyetchien.markdowntray.data.ReminderRule
+import com.trinhquyetchien.markdowntray.ui.components.TaskReminderSection
 import com.trinhquyetchien.markdowntray.ui.components.TrayChoice
 import com.trinhquyetchien.markdowntray.ui.components.TrayDialog
 import com.trinhquyetchien.markdowntray.ui.components.TrayTopBar
@@ -218,6 +219,21 @@ private fun DeadlineDetailDialog(
     var reminderEnabled by remember { mutableStateOf(existingConfig?.reminderEnabled ?: true) }
     var reminders by remember { mutableStateOf(existingConfig?.activeReminders() ?: emptyList()) }
 
+    var reminderMode by remember {
+        mutableStateOf(
+            when {
+                !reminderEnabled -> "NONE"
+                reminders.any { it.type == ReminderType.ALARM } -> "ALARM"
+                reminders.any { it.type == ReminderType.NOTIFICATION } -> "NOTIFICATION"
+                else -> "NOTIFICATION"
+            }
+        )
+    }
+    var alarmLeadMinutes by remember {
+        mutableIntStateOf((reminders.firstOrNull { it.type == ReminderType.ALARM }?.leadMinutes ?: 0).coerceIn(0, 60))
+    }
+    var notificationCount by remember { mutableIntStateOf(1) }
+
     TrayDialog(onDismiss = onDismiss) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -344,10 +360,17 @@ private fun DeadlineDetailDialog(
             }
         }
 
-        if (reminderEnabled) {
-            Spacer(modifier = Modifier.height(TraySpace.md))
-            MultiReminderEditor(reminders, { reminders = it })
-        }
+        TaskReminderSection(
+            mode = reminderMode,
+            onModeChange = {
+                reminderMode = it
+                reminderEnabled = it != "NONE"
+            },
+            alarmLeadMinutes = alarmLeadMinutes,
+            onAlarmLeadMinutesChange = { alarmLeadMinutes = it.coerceIn(0, 60) },
+            notificationCount = notificationCount,
+            onNotificationCountChange = { notificationCount = it.coerceIn(1, 20) }
+        )
 
         Spacer(modifier = Modifier.height(TraySpace.xl))
 
@@ -367,19 +390,24 @@ private fun DeadlineDetailDialog(
             Spacer(modifier = Modifier.width(TraySpace.sm))
             Button(
                 onClick = {
+                    val finalRules = when (reminderMode) {
+                        "ALARM" -> listOf(ReminderRule(ReminderType.ALARM, alarmLeadMinutes.coerceIn(0, 60)))
+                        "NOTIFICATION" -> listOf(ReminderRule(ReminderType.NOTIFICATION, 0))
+                        else -> emptyList()
+                    }
                     onSave(
                         DeadlineReminderConfig(
                             taskKey = taskKey,
                             executionDate = executionDate,
                             executionHour = executionHour,
                             executionMinute = executionMinute,
-                            reminderEnabled = reminderEnabled && reminders.isNotEmpty(),
-                            reminderType = reminders.firstOrNull()?.type ?: ReminderType.NOTIFICATION,
-                            leadMinutes = 0,
+                            reminderEnabled = finalRules.isNotEmpty(),
+                            reminderType = finalRules.firstOrNull()?.type ?: ReminderType.NOTIFICATION,
+                            leadMinutes = if (reminderMode == "ALARM") alarmLeadMinutes.coerceIn(0, 60) else 0,
                             reminderIntervalMinutes = 0,
-                            reminderCount = 1,
+                            reminderCount = if (reminderMode == "NOTIFICATION") notificationCount.coerceIn(1, 20) else 1,
                             untilDue = false,
-                            reminders = reminders
+                            reminders = finalRules
                         )
                     )
                 },

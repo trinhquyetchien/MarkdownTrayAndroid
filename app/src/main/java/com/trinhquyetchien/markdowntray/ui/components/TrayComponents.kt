@@ -128,7 +128,7 @@ fun TaskReminderSection(
                 Modifier.weight(1f)
             )
             TrayChoice(
-                "Tắt",
+                "Không nhắc",
                 mode == "NONE",
                 { onModeChange("NONE") },
                 Modifier.weight(1f)
